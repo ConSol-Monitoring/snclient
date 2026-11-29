@@ -1,7 +1,6 @@
 package snclient
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -596,7 +595,7 @@ func TestConfigHTTPIncludeRedactsPassword(t *testing.T) {
 	inclURL := fmt.Sprintf("http://%s:%s@%s/managed.ini", user, password, server.Listener.Addr())
 	configText := fmt.Sprintf("[/includes]\nremote = %s\n", inclURL)
 
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 

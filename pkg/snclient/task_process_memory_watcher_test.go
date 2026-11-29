@@ -1,7 +1,6 @@
 package snclient
 
 import (
-	"bytes"
 	"fmt"
 	"testing"
 	"time"
@@ -38,7 +37,7 @@ func TestProcessMemoryWatcherStartDisabledOnZeroLimit(t *testing.T) {
 }
 
 func TestProcessMemoryWatcherExceedsLimitPanics(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 

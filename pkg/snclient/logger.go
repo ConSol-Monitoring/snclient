@@ -162,7 +162,7 @@ func restoreLogLevel() {
 
 // disableLogsTemporarilyToBuffer replaces log target with a temporary buffer.
 // target should be restored afterwards by restoreLogTarget()
-func disableLogsTemporarilyToBuffer(buf *bytes.Buffer) {
+func disableLogsTemporarilyToBuffer(buf io.Writer) {
 	prev := targetWriter
 	targetWriter = buf
 	log.SetOutput(targetWriter)

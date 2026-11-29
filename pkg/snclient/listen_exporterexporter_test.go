@@ -1,7 +1,6 @@
 package snclient
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,7 +23,7 @@ func init() {
 }
 
 func TestExporterExporterSkipsUnparsableFiles(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -117,7 +116,7 @@ require password = false
 }
 
 func TestExporterExporterAllowedMethods(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -176,7 +175,7 @@ allowed methods = file
 }
 
 func TestExporterExporterAllowedMethodsMulti(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -246,7 +245,7 @@ allowed methods = file,http
 }
 
 func TestExporterExporterAllFilesFailing(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
