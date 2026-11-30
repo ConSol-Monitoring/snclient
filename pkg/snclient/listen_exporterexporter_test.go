@@ -1,7 +1,6 @@
 package snclient
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,7 +23,7 @@ func init() {
 }
 
 func TestExporterExporterSkipsUnparsableFiles(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -81,15 +80,13 @@ file:
 		[]byte(noMethodYAML), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -97,11 +94,12 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -118,7 +116,7 @@ require password = false
 }
 
 func TestExporterExporterAllowedMethods(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -145,14 +143,13 @@ http:
 		[]byte(httpModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -160,12 +157,13 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
 allowed methods = file
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -177,7 +175,7 @@ allowed methods = file
 }
 
 func TestExporterExporterAllowedMethodsMulti(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -214,14 +212,13 @@ exec:
 		[]byte(execModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -229,12 +226,13 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
 allowed methods = file,http
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -247,7 +245,7 @@ allowed methods = file,http
 }
 
 func TestExporterExporterAllFilesFailing(t *testing.T) {
-	logBuffer := bytes.Buffer{}
+	var logBuffer testLogBuffer
 	disableLogsTemporarilyToBuffer(&logBuffer)
 	defer restoreLogTarget()
 
@@ -267,14 +265,13 @@ unknown: invalid
 		[]byte(badYAML), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -282,11 +279,12 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -312,14 +310,13 @@ file:
 		[]byte(fileModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -327,11 +324,12 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /hello
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/hello/list", testPort))
@@ -383,14 +381,13 @@ exec:
 		[]byte(execModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -398,11 +395,12 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
@@ -435,14 +433,13 @@ file:
 		[]byte(initialModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -450,12 +447,13 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 modules dir watcher = true
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -478,14 +476,13 @@ file:
 }
 
 func TestExporterExporterDefaults(t *testing.T) {
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -493,8 +490,9 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 require password = false
-`, testPort)
+`
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
@@ -514,14 +512,13 @@ file:
 		[]byte(initialModule), 0o600,
 	))
 
-	testPort := getRandomFreeTCPPort(t)
-	config := fmt.Sprintf(`
+	config := `
 [/modules]
 WEBServer = enabled
 ExporterExporterServer = enabled
 
 [/settings/WEB/server]
-port = %d
+port = 0
 use ssl = false
 require password = false
 
@@ -529,12 +526,13 @@ require password = false
 port = ${/settings/WEB/server/port}
 use ssl = ${/settings/WEB/server/use ssl}
 url prefix = /
-modules dir = `+modulesDir+`
+modules dir = ` + modulesDir + `
 modules dir watcher = true
 require password = false
-`, testPort)
+`
 
 	snc := StartTestAgent(t, config)
+	testPort := testListenerPort(t, snc)
 	defer StopTestAgent(t, snc)
 
 	body := waitForStatusOK(t, fmt.Sprintf("http://127.0.0.1:%d/list", testPort))
