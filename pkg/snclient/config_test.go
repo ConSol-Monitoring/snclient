@@ -3,6 +3,7 @@ package snclient
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/consol-monitoring/snclient/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -497,17 +499,6 @@ NodeExporterServer = enabled
 
 func TestConfigHTTPInclude(t *testing.T) {
 	snc := StartTestAgent(t, "")
-	testPort := 55557
-
-	// start mock http server
-	server := &http.Server{
-		Addr:              fmt.Sprintf(":%d", testPort),
-		ReadTimeout:       DefaultSocketTimeout,
-		ReadHeaderTimeout: DefaultSocketTimeout,
-		WriteTimeout:      DefaultSocketTimeout,
-		IdleTimeout:       DefaultSocketTimeout,
-		ErrorLog:          NewStandardLog("WARN"),
-	}
 	httpConfig1 := `
 [/settings/default]
 allowed hosts  = 127.0.0.1, ::1, 192.168.1.1`
@@ -522,7 +513,7 @@ allowed hosts  += 192.168.3.3`
 allowed hosts  += 192.168.3.4
 `
 
-	http.HandleFunc("/", func(res http.ResponseWriter, req *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
 		res.Header().Set("Content-Type", "text/plain")
 		switch req.URL.Path {
 		case "/tmp/test1.ini":
@@ -548,54 +539,29 @@ allowed hosts  += 192.168.3.4
 				LogError2(res.Write([]byte("not allowed")))
 			}
 		}
-	})
-	go func() {
-		if err := server.ListenAndServe(); err != nil {
-			log.Debugf("mock http server finished with: %s", err.Error())
-		}
-	}()
-	defer func() {
-		LogError(server.Shutdown(t.Context()))
-	}()
-
-	// wait up to 30 seconds for mock server to start
-	testReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("http://localhost:%d", testPort), http.NoBody)
-	require.NoErrorf(t, err, "request created")
-	httpClient := snc.httpClient(&HTTPClientOptions{reqTimeout: int64(DefaultSocketTimeout.Seconds())})
-	for range 300 {
-		res, err2 := httpClient.Do(testReq)
-		if err2 != nil {
-			time.Sleep(100 * time.Millisecond)
-
-			continue
-		}
-		res.Body.Close()
-		if res.StatusCode == http.StatusOK {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	}))
+	defer server.Close()
 
 	configText := fmt.Sprintf(`
 [/includes]
-remote = http://localhost:%d/tmp/test1.ini
+remote = %[1]s/tmp/test1.ini
 
 [/includes/another]
-url = http://localhost:%d/tmp/test2.ini
+url = %[1]s/tmp/test2.ini
 
 [/includes]
-auth = http://user:pass@localhost:%d/tmp/test3.ini
+auth = http://user:pass@%[2]s/tmp/test3.ini
 
 [/includes/test4]
 user = user
 password = pass4
-url = http://localhost:%d/tmp/test4.ini
-`, testPort, testPort, testPort, testPort)
+url = %[1]s/tmp/test4.ini
+`, server.URL, server.Listener.Addr())
 
 	iniFile, _ := os.CreateTemp(t.TempDir(), "snclient-*.ini")
 	defer os.Remove(iniFile.Name())
 	_, _ = iniFile.WriteString(configText)
-	err = iniFile.Close()
+	err := iniFile.Close()
 	require.NoErrorf(t, err, "config written")
 	cfg := NewConfig(true)
 	err = cfg.ReadINI(iniFile.Name(), snc)
@@ -610,6 +576,79 @@ url = http://localhost:%d/tmp/test4.ini
 	assert.Containsf(t, allowed, "192.168.3.4", "reading http config")
 
 	StopTestAgent(t, snc)
+}
+
+func TestConfigHTTPIncludeRedactsPassword(t *testing.T) {
+	const (
+		user     = "svcuser"
+		password = "VERIFY-INCLUDE-PW-9f3c"
+	)
+
+	t.Setenv("CACHE_DIRECTORY", t.TempDir())
+	snc := StartTestAgent(t, "")
+	defer StopTestAgent(t, snc)
+
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(http.ErrAbortHandler) // Close the connection without sending a response.
+	}))
+	defer server.Close()
+	inclURL := fmt.Sprintf("http://%s:%s@%s/managed.ini", user, password, server.Listener.Addr())
+	configText := fmt.Sprintf("[/includes]\nremote = %s\n", inclURL)
+
+	var logBuffer testLogBuffer
+	disableLogsTemporarilyToBuffer(&logBuffer)
+	defer restoreLogTarget()
+
+	prevLevel, _, err := SetLogLevelOverride("trace", 0)
+	require.NoErrorf(t, err, "set log level")
+	defer func() {
+		_, _, _ = SetLogLevelOverride(prevLevel, 0)
+	}()
+
+	// no cache: the fetch fails and the error is returned
+	cfg := NewConfig(true)
+	err = cfg.ParseINI(configText, "test.ini", snc)
+	require.Errorf(t, err, "include without cache fails")
+	assert.NotContainsf(t, err.Error(), password, "config error does not contain password")
+	assert.Containsf(t, err.Error(), user+":...@", "config error contains redacted url")
+	assert.NotContainsf(t, logBuffer.String(), password, "debug log does not contain password")
+	assert.Containsf(t, logBuffer.String(), user+":...@", "debug log contains redacted url")
+
+	// expired cache: the fetch fails and a warning is logged at the default level
+	sum, err := utils.Sha256Sum(inclURL)
+	require.NoErrorf(t, err, "sha256 sum")
+	cacheFile := filepath.Join(os.Getenv("CACHE_DIRECTORY"), fmt.Sprintf("snclient-%s.ini", sum))
+	require.NoErrorf(t, os.WriteFile(cacheFile, []byte("# cached\n[/settings/default]\n"), 0o600), "cache file written")
+	staleTime := time.Now().Add(-48 * time.Hour)
+	require.NoErrorf(t, os.Chtimes(cacheFile, staleTime, staleTime), "cache file aged")
+
+	_, _, err = SetLogLevelOverride("info", 0)
+	require.NoErrorf(t, err, "set log level")
+	logBuffer.Reset()
+
+	cfg = NewConfig(true)
+	err = cfg.ParseINI(configText, "test.ini", snc)
+	require.NoErrorf(t, err, "cached include is used")
+	assert.Containsf(t, logBuffer.String(), "cannot refresh http include", "warning is logged")
+	assert.NotContainsf(t, logBuffer.String(), password, "warning does not contain password")
+	assert.Containsf(t, logBuffer.String(), user+":...@", "warning contains redacted url")
+}
+
+func TestRedactURLPassword(t *testing.T) {
+	tests := []struct {
+		url      string
+		expected string
+	}{
+		{"https://user:secret@example.com/path", "https://user:...@example.com/path"},
+		{"https://user@example.com/path", "https://user@example.com/path"},
+		{"https://example.com/path", "https://example.com/path"},
+		// malformed url example, cannot be parsed by url.Parse
+		{"https://user:sec%zzret@example.com/path", "https://user:...@example.com/path"},
+	}
+
+	for _, test := range tests {
+		assert.Equalf(t, test.expected, redactURLPassword(test.url), "redact %s", test.url)
+	}
 }
 
 func TestConfigQuotes(t *testing.T) {
