@@ -1,5 +1,8 @@
 This file documents the revision history for the SNClient agent.
 
+next:
+         - windows exporter: update to 0.32.2
+
 1.02     Tue Nov 24 14:10:48 CET 2026
          - update golang build chain to 1.27.4
          - update node exporter to 1.13.1
