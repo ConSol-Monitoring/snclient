@@ -76,8 +76,15 @@ Arguments are available in macros:
 
 - `$ARGS$` contains all arguments, separated by spaces, **without** quotes.
 - `$ARGS"$` contains all arguments, separated by spaces, **with** quotes.
-- `$ARGSn$` contains the value of the argument at position `n`.
-- `$ARGSn"$` contains the value of the argument at position `n` **with** quotes.
+- `$ARGn$` contains the value of the argument at position `n`.
+  Replace `n` with the position number, for example `$ARG1$` or `$ARG2$`.
+- `$ARGn"$` contains the value of the argument at position `n` **with** quotes.
+  For example `$ARG1"$` or `$ARG2"$`.
+
+External scripts and wrapped scripts populate `$ARG1$` up to `$ARG32$`.
+Unused positions are empty.
+Aliases support `$ARGn$` and `$ARGS$`.
+Aliases do not support the quoted variants `$ARGn"$` and `$ARGS"$`.
 
 For security reasons, avoid argument pass-through. If you need arguments, use quoted arguments such as `$ARGS"$`.
 Unquoted arguments almost always lead to a command injection vulnerability.
