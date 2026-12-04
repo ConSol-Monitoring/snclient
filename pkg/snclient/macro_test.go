@@ -24,6 +24,7 @@ func TestMacros(t *testing.T) {
 		"empty":      "",
 		"zero":       "0",
 		"one":        "1",
+		"big":        "1073741824",
 	}
 
 	tests := []struct {
@@ -39,6 +40,8 @@ func TestMacros(t *testing.T) {
 		{In: "$(unix time : utc : lc)", Expect: "2023-11-24 13:53:54 utc"},
 		{In: "$(unix time | utc | lc)", Expect: "2023-11-24 13:53:54 utc"},
 		{In: "$(something else | utc | lc)", Expect: "$(something else | utc | lc)"},
+		{In: "$(big:hi)", Expect: "1.00 GiB"},
+		{In: "$(big:h)", Expect: "1.07 G"},
 		{In: "$(float | fmt=%d)", Expect: "170"},
 		{In: "$(float | fmt=%.1f)", Expect: "170.1"},
 		{In: "$(float | fmt=%.2f)", Expect: "170.05"},

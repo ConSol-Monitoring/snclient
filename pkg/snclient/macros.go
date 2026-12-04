@@ -344,6 +344,9 @@ func replaceMacroOperators(value string, flags []string, timezone *time.Location
 		// h -> human readable number
 		case "h":
 			value = humanize.NumF(convert.Int64(value), 2)
+		// hi -> human readable binary bytes (1024 based)
+		case "hi":
+			value = humanize.IBytesF(uint64(max(convert.Int64(value), 0)), 2)
 		// date -> unix timestamp to date with local timezone
 		case "date":
 			value = time.Unix(convert.Int64(value), 0).In(timezone).Format("2006-01-02 15:04:05 MST")
