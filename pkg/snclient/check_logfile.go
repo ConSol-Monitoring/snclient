@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -168,6 +169,12 @@ func (c *CheckLogFile) Check(ctx context.Context, snc *Agent, check *CheckData, 
 
 			canonicalFileName, resolveErr := resolveCanonicalPath(fileName)
 			if resolveErr != nil {
+				if c.IgnoreMissing && os.IsNotExist(resolveErr) {
+					log.Debugf("file %s vanished, ignoring: %s", fileName, resolveErr)
+
+					continue
+				}
+
 				return nil, fmt.Errorf("failed to resolve file %s: %w", fileName, resolveErr)
 			}
 			if canonicalFileName != fileName {
@@ -299,7 +306,7 @@ func (c *CheckLogFile) addFile(ctx context.Context, fileName, canonicalFileName 
 	currentInode := getInode(canonicalFileName)
 	currentSize := info.Size()
 
-	startOffset, err := c.getStartOffset(fileName, currentSize, currentInode)
+	startOffset, err := c.getStartOffset(canonicalFileName, currentSize, currentInode)
 	if err != nil {
 		return entries, 0, err
 	}
@@ -308,8 +315,8 @@ func (c *CheckLogFile) addFile(ctx context.Context, fileName, canonicalFileName 
 	defer func() {
 		// save current position and inode
 		if saveState {
-			c.snc.alreadyParsedLogfiles.Store(fileName, ParsedFile{
-				path:   fileName,
+			c.snc.alreadyParsedLogfiles.Store(canonicalFileName, ParsedFile{
+				path:   canonicalFileName,
 				offset: currentSize,
 				inode:  currentInode,
 			})
@@ -518,7 +525,12 @@ func (c *CheckLogFile) canonicalFileNameMatchesPattern(canonicalFileName string,
 		}
 
 		resolvedPattern := filepath.Join(resolvedNonGlobDir, strings.TrimPrefix(absPattern, nonGlobDir))
-		matched, err := doublestar.PathMatch(resolvedPattern, canonicalFileName)
+		fileName := canonicalFileName
+		if runtime.GOOS == "windows" {
+			// windows paths are case insensitive, EvalSymlinks only normalizes existing names
+			resolvedPattern, fileName = strings.ToLower(resolvedPattern), strings.ToLower(fileName)
+		}
+		matched, err := doublestar.PathMatch(resolvedPattern, fileName)
 		if err != nil {
 			log.Debugf("invalid allowed pattern %s: %s", allowedPattern, err)
 

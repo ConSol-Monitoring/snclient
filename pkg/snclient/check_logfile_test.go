@@ -57,7 +57,7 @@ func TestCheckLogFile(t *testing.T) {
 
 	res = snc.RunCheck("check_logfile", []string{"files=./t/test*"})
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")
-	assert.Contains(t, string(res.BuildPluginOutput()), "16")
+	assert.Contains(t, string(res.BuildPluginOutput()), "8 line(s)", "test.log was read already, offset is shared")
 
 	StopTestAgent(t, snc)
 }
@@ -284,7 +284,7 @@ func TestCheckLogFileAllowedPatternTraversal(t *testing.T) {
 
 	// a dot-dot path that stays inside the allowed pattern is still allowed
 	insideTraversal := strings.Join([]string{logsDir, "sub", "..", "app.log"}, string(os.PathSeparator))
-	res = snc.RunCheck("check_logfile", []string{"files=" + insideTraversal, "show-all"})
+	res = snc.RunCheck("check_logfile", []string{"files=" + insideTraversal, "show-all", "offset=0"})
 	assert.Equalf(t, CheckExitOK, res.State, "dot-dot inside the allowed pattern is allowed")
 	assert.Contains(t, string(res.BuildPluginOutput()), "allowed-line")
 
@@ -398,4 +398,53 @@ func TestCheckLogFileFilenameAttribute(t *testing.T) {
 	output := string(res.BuildPluginOutput())
 	assert.Contains(t, output, argumentFileName)
 	assert.NotContains(t, output, canonicalFileName)
+}
+
+func TestCheckLogFileAllowedPatternCaseInsensitiveWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows specific test")
+	}
+
+	logsDir := filepath.Join(t.TempDir(), "Logs")
+	require.NoError(t, os.MkdirAll(logsDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(logsDir, "App.log"), []byte("allowed-line\n"), 0o600))
+
+	snc := StartTestAgent(t, testLogfileAllowedPatternConfig(strings.ToUpper(filepath.Join(logsDir, "**"))))
+	defer StopTestAgent(t, snc)
+
+	res := snc.RunCheck("check_logfile", []string{"files=" + strings.ToLower(filepath.Join(logsDir, "app.log")), "show-all"})
+	assert.Equalf(t, CheckExitOK, res.State, "case differences do not matter on windows")
+	assert.Contains(t, string(res.BuildPluginOutput()), "allowed-line")
+}
+
+func TestCheckLogFileIgnoreMissingUnresolvable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink test is unix specific")
+	}
+
+	logsDir := t.TempDir()
+	brokenLink := filepath.Join(logsDir, "broken.log")
+	require.NoError(t, os.Symlink(filepath.Join(logsDir, "missing.log"), brokenLink))
+
+	snc := StartTestAgent(t, testLogfileAllowedPatternConfig(filepath.Join(logsDir, "**")))
+	defer StopTestAgent(t, snc)
+
+	res := snc.RunCheck("check_logfile", []string{"files=" + brokenLink, "ignore-missing"})
+	assert.Equalf(t, CheckExitOK, res.State, "vanished file is ignored")
+}
+
+func TestCheckLogFileSavedOffsetSharedBetweenSpellings(t *testing.T) {
+	logsDir := t.TempDir()
+	logFile := filepath.Join(logsDir, "app.log")
+	require.NoError(t, os.WriteFile(logFile, []byte("first-line\n"), 0o600))
+
+	snc := StartTestAgent(t, testLogfileAllowedPatternConfig(filepath.Join(logsDir, "**")))
+	defer StopTestAgent(t, snc)
+
+	res := snc.RunCheck("check_logfile", []string{"files=" + logFile, "show-all"})
+	assert.Contains(t, string(res.BuildPluginOutput()), "first-line")
+
+	other := filepath.Join(logsDir, ".", "app.log")
+	res = snc.RunCheck("check_logfile", []string{"files=" + other, "show-all"})
+	assert.NotContains(t, string(res.BuildPluginOutput()), "first-line", "offset is shared")
 }
