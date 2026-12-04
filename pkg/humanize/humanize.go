@@ -323,6 +323,12 @@ func getBitSize(name string) (uint64, bool) {
 	return 1, false
 }
 
+func IsByteUnit(name string) bool {
+	_, ok := getByteSize(name)
+
+	return ok
+}
+
 // find entry in the byte size table
 func getByteSize(name string) (uint64, bool) {
 	if m, ok := bytesSizeTable[name]; ok {

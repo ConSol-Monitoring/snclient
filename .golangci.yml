@@ -172,6 +172,8 @@ linters:
       - path: (.+)\.go$
         text: Function 'setListenTLSConfig' has too many statements
       - path: (.+)\.go$
+        text: Function 'replaceMacroOpString' has too many statements
+      - path: (.+)\.go$
         text: Function 'Check' is too long
       - path: (.+)\.go$
         text: Function 'fetchProcs' is too long
