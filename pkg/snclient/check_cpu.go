@@ -119,7 +119,8 @@ func (l *CheckCPU) Check(ctx context.Context, snc *Agent, check *CheckData, _ []
 			})
 			check.result.Metrics = append(check.result.Metrics, &CheckMetric{
 				ThresholdName: "load",
-				Name:          fmt.Sprintf("%s %s", name, durStr),
+				Name:          name,
+				Suffix:        " " + durStr,
 				Value:         utils.ToPrecision(avg, 3),
 				Unit:          "%",
 				Warning:       check.warnThreshold,

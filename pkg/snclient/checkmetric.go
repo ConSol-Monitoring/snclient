@@ -14,7 +14,9 @@ import (
 
 // CheckMetric contains a single performance value.
 type CheckMetric struct {
-	Name           string        // Name as used in the perf data string
+	Name           string        // Name as used in the perf data string, without prefix and suffix
+	Prefix         string        // Prefix of the perf data name, can be removed with perf-config prefix:none
+	Suffix         string        // Suffix of the perf data name, can be removed with perf-config suffix:none
 	Unit           string        // Unit of the value
 	Value          any           // Current value
 	ThresholdName  string        // if set, this will be added to the data before checking a conditions
@@ -33,17 +35,7 @@ type CheckMetric struct {
 func (m *CheckMetric) String() string {
 	var res bytes.Buffer
 
-	name := m.Name
-	if m.PerfConfig != nil {
-		// Suffix replaces the current name
-		if m.PerfConfig.Suffix != "" {
-			name = m.PerfConfig.Suffix
-		}
-
-		if m.PerfConfig.Prefix != "" {
-			name = fmt.Sprintf("%s%s", m.PerfConfig.Prefix, name)
-		}
-	}
+	name := m.tweakedName()
 
 	// Unknown value
 	if fmt.Sprintf("%v", m.Value) == "U" {
@@ -96,24 +88,35 @@ func (m *CheckMetric) String() string {
 	return resStr
 }
 
+// Key returns the full metric name including prefix and suffix
+func (m *CheckMetric) Key() string {
+	return m.Prefix + m.Name + m.Suffix
+}
+
 // return name but apply tweaks from perf-config before
-func (m *CheckMetric) tweakedName() (name string) {
-	name = m.Name
+func (m *CheckMetric) tweakedName() string {
+	prefix, name, suffix := m.Prefix, m.Name, m.Suffix
 
-	if m.PerfConfig == nil {
-		return name
+	if perf := m.PerfConfig; perf != nil {
+		switch perf.Suffix {
+		case "":
+		case "none":
+			suffix = ""
+		default:
+			// a suffix replaces the current name
+			prefix, name, suffix = "", perf.Suffix, ""
+		}
+
+		switch perf.Prefix {
+		case "":
+		case "none":
+			prefix = ""
+		default:
+			prefix = perf.Prefix + prefix
+		}
 	}
 
-	// Suffix replaces the current name
-	if m.PerfConfig.Suffix != "" {
-		name = m.PerfConfig.Suffix
-	}
-
-	if m.PerfConfig.Prefix != "" {
-		name = fmt.Sprintf("%s%s", m.PerfConfig.Prefix, name)
-	}
-
-	return name
+	return prefix + name + suffix
 }
 
 // tweakedNum applies perf-config tweaks to a given number and returns the formatted number and unit.
@@ -183,7 +186,7 @@ func (m *CheckMetric) ThresholdString(conditions ConditionList) string {
 func (m *CheckMetric) BuildCheckData() (data map[string]string) {
 	// build up a data map[string]string as condition.Match function requires it as an argument
 	data = map[string]string{
-		m.Name: fmt.Sprintf("%v", m.Value),
+		m.Key(): fmt.Sprintf("%v", m.Value),
 	}
 	if m.ThresholdName != "" {
 		data[m.ThresholdName] = fmt.Sprintf("%v", m.Value)

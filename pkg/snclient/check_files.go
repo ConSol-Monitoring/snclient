@@ -792,7 +792,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "size",
-					Name:          data["filename"] + " " + "size",
+					Name:          data["filename"],
+					Suffix:        " size",
 					Value:         convert.UInt64(data["size"]),
 					Unit:          "B",
 					Warning:       check.warnThreshold,
@@ -804,7 +805,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "disksize",
-					Name:          data["filename"] + " " + "disksize",
+					Name:          data["filename"],
+					Suffix:        " disksize",
 					Value:         convert.UInt64(data["disksize"]),
 					Unit:          "B",
 					Warning:       check.warnThreshold,
@@ -816,7 +818,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "age",
-					Name:          data["filename"] + " " + "age",
+					Name:          data["filename"],
+					Suffix:        " age",
 					Value:         convert.UInt64(data["age"]),
 					Unit:          "s",
 					Warning:       check.warnThreshold,
@@ -828,7 +831,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "line_count",
-					Name:          data["filename"] + " " + "line_count",
+					Name:          data["filename"],
+					Suffix:        " line_count",
 					Value:         convert.UInt64(data["line_count"]),
 					Unit:          "",
 					Warning:       check.warnThreshold,
@@ -840,7 +844,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "access",
-					Name:          data["filename"] + " " + "access",
+					Name:          data["filename"],
+					Suffix:        " access",
 					Value:         convert.UInt64(data["access"]),
 					Unit:          "",
 					Warning:       check.warnThreshold,
@@ -852,7 +857,8 @@ func (l *CheckFiles) addFileMetrics(check *CheckData) {
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "written",
-					Name:          data["filename"] + " " + "written",
+					Name:          data["filename"],
+					Suffix:        " written",
 					Value:         convert.UInt64(data["written"]),
 					Unit:          "",
 					Warning:       check.warnThreshold,

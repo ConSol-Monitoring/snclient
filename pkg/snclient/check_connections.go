@@ -225,7 +225,8 @@ func (l *CheckConnections) addMetrics(check *CheckData, entry map[string]string)
 			check.result.Metrics,
 			&CheckMetric{
 				ThresholdName: name,
-				Name:          prefix + name,
+				Name:          name,
+				Prefix:        prefix,
 				Unit:          "",
 				Value:         convert.Int64(str),
 				Warning:       check.warnThreshold,

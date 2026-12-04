@@ -578,7 +578,7 @@ func (cd *CheckData) CheckMetrics(okCond ConditionList) {
 		}
 
 		if state > CheckExitOK {
-			log.Debugf("metric.Name: '%s', metric.ThresholdName: '%s', metric.Value: '%v', gave non-ok state: %s", metric.Name, metric.ThresholdName, metric.Value, convert.StateString(state))
+			log.Debugf("metric.Name: '%s', metric.ThresholdName: '%s', metric.Value: '%v', gave non-ok state: %s", metric.Key(), metric.ThresholdName, metric.Value, convert.StateString(state))
 			cd.result.EscalateStatus(state)
 			if metric.Entry != nil {
 				metric.Entry["_state"] = fmt.Sprintf("%d", state)
@@ -1577,7 +1577,7 @@ func (cd *CheckData) ExpandMetricMacros(srcThreshold ConditionList, data map[str
 	return replaced
 }
 
-func (cd *CheckData) AddBytePercentMetrics(threshold, perfLabel string, val, total float64, entry map[string]string) {
+func (cd *CheckData) AddBytePercentMetrics(threshold, perfName, perfSuffix string, val, total float64, entry map[string]string) {
 	percent := float64(0)
 	if threshold == "used" {
 		percent = 100
@@ -1585,11 +1585,13 @@ func (cd *CheckData) AddBytePercentMetrics(threshold, perfLabel string, val, tot
 	if total > 0 {
 		percent = val * 100 / total
 	}
+	perfLabel := perfName + perfSuffix
 	pctName := perfLabel + " %"
 	cd.result.Metrics = append(
 		cd.result.Metrics,
 		&CheckMetric{
-			Name:     perfLabel,
+			Name:     perfName,
+			Suffix:   perfSuffix,
 			Unit:     "B",
 			Value:    int64(val),
 			Warning:  cd.TransformThreshold(cd.warnThreshold, threshold, perfLabel, "%", "B", total),
@@ -1599,7 +1601,8 @@ func (cd *CheckData) AddBytePercentMetrics(threshold, perfLabel string, val, tot
 			Entry:    entry,
 		},
 		&CheckMetric{
-			Name:     pctName,
+			Name:     perfName,
+			Suffix:   perfSuffix + " %",
 			Unit:     "%",
 			Value:    utils.ToPrecision(percent, 1),
 			Warning:  cd.TransformThreshold(cd.warnThreshold, threshold, pctName, "B", "%", total),
@@ -1611,7 +1614,7 @@ func (cd *CheckData) AddBytePercentMetrics(threshold, perfLabel string, val, tot
 	)
 }
 
-func (cd *CheckData) AddPercentMetrics(threshold, perfLabel string, val, total float64, entry map[string]string) {
+func (cd *CheckData) AddPercentMetrics(threshold, perfName, perfSuffix string, val, total float64, entry map[string]string) {
 	percent := float64(0)
 	if strings.Contains(threshold, "used") {
 		percent = 100
@@ -1621,11 +1624,11 @@ func (cd *CheckData) AddPercentMetrics(threshold, perfLabel string, val, total f
 	if total > 0 {
 		percent = val * 100 / total
 	}
-	pctName := perfLabel + " %"
 	cd.result.Metrics = append(
 		cd.result.Metrics,
 		&CheckMetric{
-			Name:          pctName,
+			Name:          perfName,
+			Suffix:        perfSuffix + " %",
 			ThresholdName: threshold,
 			Unit:          "%",
 			Value:         utils.ToPrecision(percent, 1),
@@ -1644,7 +1647,7 @@ func (cd *CheckData) AddPercentMetrics(threshold, perfLabel string, val, total f
 //nolint:unparam // this is only used in check_drivesize for now, so keyword is always "drive"
 func (cd *CheckData) processMetricsWithSpecializedKeyword(keyword, metricName string, entry map[string]string) {
 	for _, metric := range cd.result.Metrics {
-		if !strings.HasPrefix(metric.Name, metricName) {
+		if !strings.HasPrefix(metric.Key(), metricName) {
 			continue
 		}
 		metric.Entry = entry

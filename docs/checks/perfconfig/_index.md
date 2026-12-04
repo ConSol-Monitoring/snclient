@@ -26,8 +26,8 @@ The following keys are available:
 | Key       | Value             | Description |
 | --------- | ------------------| ----------- |
 | `ignored` | `true` or `false` | Remove the performance value from the list if true. |
-| `prefix`  | `string`          | Change the prefix to something else. |
-| `suffix`  | `string`          | Change the suffix to something else. |
+| `prefix`  | `string`          | Add this text before the name. The value `none` removes the prefix of the metric. |
+| `suffix`  | `string`          | Replace the name with this text. The value `none` removes the suffix of the metric, for example `_value` in `check_pdh`. |
 | `unit`    | `string`          | Change the unit to something else. |
 | `magic`   | number or fraction | Multiply the metric by this factor. |
 

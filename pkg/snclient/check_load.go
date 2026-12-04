@@ -199,7 +199,8 @@ func (l *CheckLoad) addLoadMetrics(check *CheckData, perfPrefix string, loadAvg 
 	check.result.Metrics = append(check.result.Metrics,
 		&CheckMetric{
 			ThresholdName: "load1",
-			Name:          perfPrefix + "load1",
+			Name:          "load1",
+			Prefix:        perfPrefix,
 			Value:         utils.ToPrecision(loadAvg.Load1, 2),
 			Warning:       check.TransformMultipleKeywords([]string{"load"}, "load1", check.warnThreshold),
 			Critical:      check.TransformMultipleKeywords([]string{"load"}, "load1", check.critThreshold),
@@ -207,7 +208,8 @@ func (l *CheckLoad) addLoadMetrics(check *CheckData, perfPrefix string, loadAvg 
 		},
 		&CheckMetric{
 			ThresholdName: "load5",
-			Name:          perfPrefix + "load5",
+			Name:          "load5",
+			Prefix:        perfPrefix,
 			Value:         utils.ToPrecision(loadAvg.Load5, 2),
 			Warning:       check.TransformMultipleKeywords([]string{"load"}, "load5", check.warnThreshold),
 			Critical:      check.TransformMultipleKeywords([]string{"load"}, "load5", check.critThreshold),
@@ -215,7 +217,8 @@ func (l *CheckLoad) addLoadMetrics(check *CheckData, perfPrefix string, loadAvg 
 		},
 		&CheckMetric{
 			ThresholdName: "load15",
-			Name:          perfPrefix + "load15",
+			Name:          "load15",
+			Prefix:        perfPrefix,
 			Value:         utils.ToPrecision(loadAvg.Load15, 2),
 			Warning:       check.TransformMultipleKeywords([]string{"load"}, "load15", check.warnThreshold),
 			Critical:      check.TransformMultipleKeywords([]string{"load"}, "load15", check.critThreshold),

@@ -91,6 +91,9 @@ func TestCheckPerfConfig(t *testing.T) {
 		"output matches",
 	)
 
+	res = snc.RunCheck("check_uptime", []string{"perf-config=*(suffix:none)"})
+	assert.Containsf(t, string(res.BuildPluginOutput()), "'uptime'=", "suffix:none keeps name")
+
 	StopTestAgent(t, snc)
 }
 
@@ -112,4 +115,24 @@ func TestCheckPerfSyntax(t *testing.T) {
 	)
 
 	StopTestAgent(t, snc)
+}
+
+func TestCheckMetricPrefixSuffix(t *testing.T) {
+	metric := &CheckMetric{Prefix: "p_", Name: "n", Suffix: "_value", Value: 1}
+	assert.Equal(t, "p_n_value", metric.Key())
+	assert.Equal(t, "'p_n_value'=1", metric.String())
+
+	for perf, exp := range map[string]string{
+		"*(suffix:none)":             "p_n",
+		"*(prefix:none)":             "n_value",
+		"*(prefix:none;suffix:none)": "n",
+		"*(prefix:x_)":               "x_p_n_value",
+		"*(suffix:S)":                "S",
+		"*(prefix:x_;suffix:S)":      "x_S",
+	} {
+		cfg, err := NewPerfConfig(perf)
+		require.NoError(t, err)
+		metric.PerfConfig = &cfg[0]
+		assert.Equalf(t, "'"+exp+"'=1", metric.String(), perf)
+	}
 }
