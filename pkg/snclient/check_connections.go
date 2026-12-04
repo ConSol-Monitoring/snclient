@@ -5,6 +5,7 @@ package snclient
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/consol-monitoring/snclient/pkg/convert"
 )
@@ -97,6 +98,8 @@ func (l *CheckConnections) Build() *CheckData {
 		attributes: []CheckAttribute{
 			{name: "inet", description: "Address family, can be total (sum of any), all (any+total), any (v4+v6), inet4 or inet6"},
 			{name: "prefix", description: "Address family prefix: empty, inet4 or inet6"},
+			{name: "lport", description: "Local port of a connection, only usable in filter to count matching connections"},
+			{name: "rport", description: "Remote port of a connection, only usable in filter to count matching connections"},
 			{name: "total", description: "Total number of connections"},
 			{name: "established", description: "Total number of connections of type: established"},
 			{name: "syn_sent", description: "Total number of connections of type: syn_sent"},
@@ -119,6 +122,11 @@ Check only ipv6 connections:
 
     check_connections inet=ipv6
     OK - total ipv6 connections 13
+
+Count only connections to local port 443:
+
+    check_connections filter="lport=443"
+    OK - total connections: 7
 	`,
 		exampleArgs: `'warn=total > 500' 'crit=total > 1500'`,
 	}
@@ -145,6 +153,11 @@ func (l *CheckConnections) Check(ctx context.Context, snc *Agent, check *CheckDa
 			return nil, err
 		}
 	}
+
+	// port conditions were applied per connection and do not exist in the summary rows
+	check.filter = slices.DeleteFunc(slices.Clone(check.filter), func(c *Condition) bool {
+		return c.keyword == "lport" || c.keyword == "rport"
+	})
 
 	if l.addressFamily == "total" || l.addressFamily == "all" {
 		// combine all into a total
@@ -179,6 +192,16 @@ func (l *CheckConnections) Check(ctx context.Context, snc *Agent, check *CheckDa
 	}
 
 	return check.Finalize()
+}
+
+// matchPorts applies port conditions of the filter to a single connection
+func (l *CheckConnections) matchPorts(check *CheckData, lport, rport uint64) bool {
+	conn := map[string]string{
+		"lport": fmt.Sprintf("%d", lport),
+		"rport": fmt.Sprintf("%d", rport),
+	}
+
+	return check.MatchMapCondition(check.filter, conn, true)
 }
 
 func (l *CheckConnections) defaultEntry(source string) map[string]string {

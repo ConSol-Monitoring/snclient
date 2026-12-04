@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/consol-monitoring/snclient/pkg/convert"
 )
 
 func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error {
-	counter, err := l.getProcStats(ctx, "/proc/net/tcp")
+	counter, err := l.getProcStats(ctx, check, "/proc/net/tcp")
 	if err != nil {
 		return err
 	}
@@ -23,7 +24,7 @@ func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error 
 }
 
 func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error {
-	counter, err := l.getProcStats(ctx, "/proc/net/tcp6")
+	counter, err := l.getProcStats(ctx, check, "/proc/net/tcp6")
 	if err != nil {
 		return err
 	}
@@ -32,7 +33,7 @@ func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error 
 	return nil
 }
 
-func (l *CheckConnections) getProcStats(ctx context.Context, file string) ([]uint64, error) {
+func (l *CheckConnections) getProcStats(ctx context.Context, check *CheckData, file string) ([]uint64, error) {
 	log.Debugf("collecting stats from %s", file)
 	procFile, err := os.Open(file)
 	if err != nil {
@@ -54,15 +55,22 @@ func (l *CheckConnections) getProcStats(ctx context.Context, file string) ([]uin
 
 			continue
 		}
-		state, err := convert.IntE(fields[3])
+		state64, err := strconv.ParseInt(fields[3], 16, 32)
 		if err != nil {
 			log.Debugf("cannot parse tcp state %s: %s", fields[3], err.Error())
 
 			continue
 		}
+		state := int(state64)
 		if state >= len(counter) || state <= 0 {
 			log.Debugf("unknown tcp state %s", fields[3])
 
+			continue
+		}
+
+		fromA, fromP := l.parseHexIP(fields[1])
+		toA, toP := l.parseHexIP(fields[2])
+		if !l.matchPorts(check, fromP, toP) {
 			continue
 		}
 
@@ -72,8 +80,6 @@ func (l *CheckConnections) getProcStats(ctx context.Context, file string) ([]uin
 		if log.IsV(LogVerbosityTrace2) {
 			// debug full entry
 			s := tcpStates(convert.UInt16(state))
-			fromA, fromP := l.parseHexIP(fields[1])
-			toA, toP := l.parseHexIP(fields[2])
 			log.Tracef("from: %30s:%-7d to: %30s:%-7d uid: %6s state: %s", fromA, fromP, toA, toP, fields[5], s.String())
 		}
 	}
@@ -91,7 +97,7 @@ func (l *CheckConnections) parseHexIP(raw string) (address string, port uint64) 
 		return raw, 0
 	}
 
-	port, err := convert.UInt64E(fields[1])
+	port, err := strconv.ParseUint(fields[1], 16, 16)
 	if err != nil {
 		log.Tracef("port parse error for address %s: %s", raw, err.Error())
 

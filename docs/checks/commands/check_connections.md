@@ -44,6 +44,8 @@ Use these attributes in filters and thresholds, along with the default attribute
 | ------------ | --------------------------------------------------------------------------------------- |
 | inet         | Address family, can be total (sum of any), all (any+total), any (v4+v6), inet4 or inet6 |
 | prefix       | Address family prefix: empty, inet4 or inet6                                            |
+| lport        | Local port of a connection, only usable in filter to count matching connections         |
+| rport        | Remote port of a connection, only usable in filter to count matching connections        |
 | total        | Total number of connections                                                             |
 | established  | Total number of connections of type: established                                        |
 | syn_sent     | Total number of connections of type: syn_sent                                           |
@@ -69,6 +71,11 @@ Check only ipv6 connections:
 
     check_connections inet=ipv6
     OK - total ipv6 connections 13
+
+Count only connections to local port 443:
+
+    check_connections filter="lport=443"
+    OK - total connections: 7
 
 ### Example using check_snclient and Naemon
 

@@ -3,12 +3,13 @@ package snclient
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
 // get open tcp connections from netstat.exe
 func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error {
-	counter, err := l.getNetstat(ctx, "inet")
+	counter, err := l.getNetstat(ctx, check, "inet")
 	if err != nil {
 		return err
 	}
@@ -18,7 +19,7 @@ func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error 
 }
 
 func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error {
-	counter, err := l.getNetstat(ctx, "inet6")
+	counter, err := l.getNetstat(ctx, check, "inet6")
 	if err != nil {
 		return err
 	}
@@ -27,7 +28,7 @@ func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error 
 	return nil
 }
 
-func (l *CheckConnections) getNetstat(ctx context.Context, name string) ([]uint64, error) {
+func (l *CheckConnections) getNetstat(ctx context.Context, check *CheckData, name string) ([]uint64, error) {
 	output, stderr, rc, err := l.snc.execCommand(ctx, "netstat -an -p tcp -f  "+name, l.snc.getBuiltinCmdTimeout())
 	if err != nil {
 		return nil, fmt.Errorf("netstat failed: %s\n%s", err.Error(), stderr)
@@ -51,6 +52,10 @@ func (l *CheckConnections) getNetstat(ctx context.Context, name string) ([]uint6
 		// tcp4       0      0  127.0.0.1.50410        127.0.0.1.9990         ESTABLISHED
 		// tcp4       0      0  127.0.0.1.9990         *.*                    LISTEN
 		// tcp46      0      0  *.8443                 *.*                    LISTEN
+		if !l.matchPorts(check, l.parsePort(cols[3]), l.parsePort(cols[4])) {
+			continue
+		}
+
 		switch cols[5] {
 		case "CLOSE_WAIT":
 			counter[tcpCloseWait]++
@@ -79,4 +84,14 @@ func (l *CheckConnections) getNetstat(ctx context.Context, name string) ([]uint6
 	}
 
 	return counter, nil
+}
+
+// parsePort extracts the port from netstat addresses like 127.0.0.1.8021 or *.*
+func (l *CheckConnections) parsePort(addr string) uint64 {
+	num, err := strconv.ParseUint(addr[strings.LastIndex(addr, ".")+1:], 10, 16)
+	if err != nil {
+		return 0
+	}
+
+	return num
 }

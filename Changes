@@ -9,6 +9,8 @@ next:
          - check_http: add opt-in TLS certificate verification
          - exporter_exporter: fix panic when using default module
          - config: redact HTTP include passwords from logs and errors
+         - check_connections: add lport and rport filter
+         - check_connections: fix counting of listen, closing and new_syn_recv on Linux
 
 1.02     Tue Nov 24 14:10:48 CET 2026
          - update golang build chain to 1.27.4
