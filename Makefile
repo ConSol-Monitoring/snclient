@@ -616,7 +616,7 @@ apk: | dist
 	cd snclient-$(VERSION) && abuild -F -d fetch
 	cd snclient-$(VERSION) && abuild -F -d package
 	cd snclient-$(VERSION) && abuild -F -d -P $(CURDIR)/apk-repo rootpkg
-	mv apk-repo/snclient-$(VERSION)/*/snclient-$(VERSION)-r*.apk $(APKFILE)
+	mv apk-repo/*/*/snclient-$(VERSION)-r*.apk $(APKFILE)
 	rm -rf snclient-$(VERSION)
 	rm -rf apk-repo
 	rm -rf $$HOME/.abuild
