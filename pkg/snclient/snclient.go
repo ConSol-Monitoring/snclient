@@ -652,6 +652,8 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 		}
 	}
 
+	snc.validateTypes(config)
+
 	for key, val := range pathSection.data {
 		log.Tracef("conf macro: %s -> %s", key, val)
 	}

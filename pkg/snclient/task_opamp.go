@@ -95,6 +95,7 @@ type OpAMPHandler struct {
 	client client.OpAMPClient
 	cancel context.CancelFunc
 	done   chan struct{}
+	useWS  bool
 }
 
 func NewOpAMPHandler() Module {
@@ -167,6 +168,7 @@ func (o *OpAMPHandler) Start() error {
 		defer close(o.done)
 		o.run(ctx)
 	}()
+	go o.renewLoop(ctx)
 
 	return nil
 }
@@ -395,7 +397,11 @@ func (o *OpAMPHandler) connect(ctx context.Context, ident *opampIdentity) error 
 		return fmt.Errorf("transport must be http, websocket or auto")
 	}
 
-	return o.startClient(ctx, ident, transport != "http", transport == "auto")
+	o.mutex.Lock()
+	o.useWS = transport != "http"
+	o.mutex.Unlock()
+
+	return o.startClient(ctx, ident, o.useWS, transport == "auto")
 }
 
 func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, useWS, autoFallback bool) error {
@@ -460,15 +466,10 @@ func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, us
 
 // fallback switches to HTTP polling when the websocket connection fails.
 func (o *OpAMPHandler) fallback(ctx context.Context, ident *opampIdentity) {
+	o.stopClient(ctx)
 	o.mutex.Lock()
-	old := o.client
-	o.client = nil
+	o.useWS = false
 	o.mutex.Unlock()
-	if old != nil {
-		stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		_ = old.Stop(stopCtx)
-	}
 	log.Infof("[opamp] websocket failed, using http polling")
 	if err := o.startClient(ctx, ident, false, false); err != nil {
 		log.Warnf("[opamp] %s", err.Error())
@@ -563,16 +564,8 @@ func (o *OpAMPHandler) description(ident *opampIdentity) *protobufs.AgentDescrip
 }
 
 func (o *OpAMPHandler) certExpiry() string {
-	data, err := os.ReadFile(filepath.Join(o.stateDir, "client.crt"))
-	if err != nil {
-		return ""
-	}
-	block, _ := pem.Decode(data)
-	if block == nil {
-		return ""
-	}
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
+	cert := o.clientCert()
+	if cert == nil {
 		return ""
 	}
 
@@ -686,7 +679,14 @@ func (o *OpAMPHandler) applyRemoteConfig(remote *protobufs.AgentRemoteConfig) er
 
 		return fmt.Errorf("activating config failed: %s", err.Error())
 	}
-	if _, err = o.snc.ReadConfiguration(o.runSet.files); err != nil {
+	merged, err := o.snc.ReadConfiguration(o.runSet.files)
+	if err == nil {
+		// remote config is not local admin input, so type errors reject the push
+		if _, err = newConfigSchema().CheckTypes(merged.config); err != nil {
+			err = fmt.Errorf("type check: %s", err.Error())
+		}
+	}
+	if err != nil {
 		restore()
 
 		return err

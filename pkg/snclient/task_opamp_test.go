@@ -22,7 +22,7 @@ url = https://localhost:9999/opamp
 state dir = ` + dir + `
 
 [/settings/remote config policy]
-allow = /settings/log:level
+allow = /settings/log:level, /settings/external scripts:allow arguments
 deny = /settings/OpAMP:*
 `
 
@@ -76,6 +76,7 @@ func TestOpAMPApplyRemoteConfigRejects(t *testing.T) {
 	require.Error(t, handler.applyRemoteConfig(offerConfig(map[string]string{"evil.ini": "[/settings/OpAMP]\nurl = https://evil\n"})), "policy violation")
 	require.Error(t, handler.applyRemoteConfig(offerConfig(map[string]string{"bad/dir.ini": "[/settings/log]\nlevel = info\n"})), "no directory components")
 	require.Error(t, handler.applyRemoteConfig(offerConfig(map[string]string{"broken.ini": "[/settings/log]\nlevel\n"})), "parse error")
+	require.Error(t, handler.applyRemoteConfig(offerConfig(map[string]string{"type.ini": "[/settings/external scripts]\nallow arguments = maybe\n"})), "type error")
 	_, err := os.Stat(handler.stateDir + "/config")
 	assert.True(t, os.IsNotExist(err), "rejected set is not staged")
 	assert.Equal(t, "info", loadedLevel(t, handler), "running config survives a rejection")
