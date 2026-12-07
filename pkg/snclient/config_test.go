@@ -39,6 +39,8 @@ func TestConfigPkgDefaults(t *testing.T) {
 		"/settings/log/file name":                 "The package enables file logging.",
 		"/settings/check/logfile/allowed pattern": "The package permits specific log paths.",
 		"/includes/local":                         "The package loads local configuration files.",
+		"/settings/remote config policy/allow":    "The package ships a sample OpAMP policy.",
+		"/settings/remote config policy/deny":     "The package ships a sample OpAMP policy.",
 	}
 	for _, name := range cfg.SectionNamesSorted() {
 		section := cfg.Section(name)

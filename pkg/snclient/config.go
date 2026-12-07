@@ -3,6 +3,8 @@ package snclient
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"io/fs"
@@ -43,6 +45,7 @@ const (
 
 var DefaultConfig = map[string]ConfigData{
 	"/modules": {
+		"OpAMPClient":            "disabled",
 		"Logrotate":              "enabled",
 		"ProcessMemoryWatcher":   "enabled",
 		"CheckSystem":            "enabled",
@@ -185,6 +188,7 @@ type Config struct {
 	sections        map[string]*ConfigSection
 	alreadyIncluded map[string]string
 	recursive       bool // read includes as they appear in the config
+	sources         []ConfigSource
 	defaultMacros   *map[string]string
 }
 
@@ -293,6 +297,8 @@ func (config *Config) ParseINIFile(iniPath string, snc *Agent) error {
 	if err != nil {
 		return fmt.Errorf("%s: %s", iniPath, err.Error())
 	}
+	sum := sha256.Sum256(data)
+	config.sources = append(config.sources, ConfigSource{Source: redactURLPassword(iniPath), SHA256: hex.EncodeToString(sum[:])})
 	err = config.ParseINI(string(data), iniPath, snc)
 	if err != nil {
 		return fmt.Errorf("config error in file %s: %s", iniPath, err.Error())

@@ -59,12 +59,24 @@ func TestAdminLogFileEndpoint(t *testing.T) {
 	t.Cleanup(func() { LogFilePath = prevPath })
 	LogFilePath = logPath
 
-	h := &HandlerWebAdmin{Handler: &HandlerAdmin{}}
+	handler := &HandlerWebAdmin{Handler: &HandlerAdmin{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/log/file", http.NoBody)
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	handler.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, logData, rec.Body.Bytes())
 	require.Contains(t, rec.Header().Get("Content-Disposition"), "snclient.log")
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/log/file?last=1", http.NoBody)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, []byte("line2\n"), rec.Body.Bytes())
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/log/file?last=50", http.NoBody)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, []byte("hello log\nline2\n"), rec.Body.Bytes())
 }

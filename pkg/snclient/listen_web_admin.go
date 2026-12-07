@@ -1,6 +1,7 @@
 package snclient
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -278,7 +280,21 @@ func (l *HandlerWebAdmin) serveLogFile(res http.ResponseWriter, req *http.Reques
 		return
 	}
 
-	if _, err := os.Stat(logPath); err != nil {
+	// ?last=N returns only the last N lines to keep the UI fast on large log files
+	if last := lastLinesParam(req.URL.Query().Get("last")); last > 0 {
+		l.serveLogLines(res, logPath, last)
+
+		return
+	}
+
+	res.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	res.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(logPath)))
+	http.ServeFile(res, req, logPath)
+}
+
+func (l *HandlerWebAdmin) serveLogLines(res http.ResponseWriter, logPath string, last int64) {
+	data, err := os.ReadFile(logPath)
+	if err != nil {
 		res.Header().Set("Content-Type", "application/json")
 		res.WriteHeader(http.StatusNotFound)
 		LogError(json.NewEncoder(res).Encode(map[string]any{
@@ -291,7 +307,40 @@ func (l *HandlerWebAdmin) serveLogFile(res http.ResponseWriter, req *http.Reques
 
 	res.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	res.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(logPath)))
-	http.ServeFile(res, req, logPath)
+	_, _ = res.Write(lastLines(data, last))
+}
+
+// maxLogLines caps the ?last=N query parameter.
+const maxLogLines = 100000
+
+// lastLinesParam parses and caps the ?last=N query parameter.
+func lastLinesParam(value string) int64 {
+	if value == "" {
+		return 0
+	}
+	lines, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || lines <= 0 {
+		return 0
+	}
+	if lines > maxLogLines {
+		lines = maxLogLines
+	}
+
+	return lines
+}
+
+// lastLines returns the last n lines of the data, newline separated.
+func lastLines(data []byte, n int64) []byte {
+	data = bytes.TrimSuffix(data, []byte("\n"))
+	lines := bytes.Split(data, []byte("\n"))
+	if int64(len(lines)) > n {
+		lines = lines[len(lines)-int(n):]
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+
+	return append(bytes.Join(lines, []byte("\n")), '\n')
 }
 
 func (l *HandlerWebAdmin) serveCertsCSR(res http.ResponseWriter, req *http.Request) {

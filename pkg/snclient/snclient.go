@@ -227,6 +227,10 @@ type AgentRunSet struct {
 	cmdAliases map[string]CheckEntry // contains all registered check handler aliases
 	cmdWraps   map[string]CheckEntry // contains all registered wrapped check handler
 	mode       InitMode
+
+	configDate    time.Time
+	effectiveINI  []byte
+	configSources []ConfigSource
 }
 
 // NewAgent returns a new Agent object ready to be started by Run()
@@ -605,6 +609,10 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 		return initSet, fmt.Errorf("reading settings failed: %s", parseError.Error())
 	}
 
+	if err = snc.readOpAMPConfig(config); err != nil {
+		return initSet, fmt.Errorf("reading opamp config failed: %s", err.Error())
+	}
+
 	// apply defaults
 	for sectionName, defaults := range DefaultConfig {
 		section := config.Section(sectionName)
@@ -613,6 +621,10 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 
 	// apply module defaults
 	config.ApplyMergeDefaultsAll(moduleConfigDefaults)
+
+	initSet.configDate = time.Now().UTC()
+	initSet.effectiveINI = config.EffectiveINI()
+	initSet.configSources = config.sources
 
 	// set defaults in path section
 	pathSection := snc.setDefaultPaths(config, files)

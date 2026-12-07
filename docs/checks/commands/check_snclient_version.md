@@ -35,11 +35,14 @@ None
 
 Use these attributes in filters and thresholds, along with the default attributes:
 
-| Attribute | Description                 |
-| --------- | --------------------------- |
-| name      | The name of this agent      |
-| version   | Version string              |
-| build     | Git commit ID of this build |
+| Attribute   | Description                                  |
+| ----------- | -------------------------------------------- |
+| name        | The name of this agent                       |
+| version     | Version string                               |
+| build       | Git commit ID of this build                  |
+| go          | Go version this build was made with          |
+| config_date | Time of the last config load (RFC 3339, UTC) |
+| config_hash | SHA-256 of the redacted effective config     |
 
 ## Examples
 
