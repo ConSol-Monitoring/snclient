@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,12 +26,14 @@ func (l *CheckEventlog) Check(ctx context.Context, _ *Agent, check *CheckData, _
 		return nil, err
 	}
 
-	if len(l.files) == 0 {
+	files := l.files
+	explicitChannels := len(files) > 0
+	if !explicitChannels {
 		channels, err2 := getEventLogChannels(ctx)
 		if err2 != nil {
 			return nil, fmt.Errorf("failed to enumerate event log channels: %w", err2)
 		}
-		l.files = append(l.files, channels...)
+		files = channels
 	}
 
 	lookBack, err := utils.ExpandDuration(l.scanRange)
@@ -73,10 +76,15 @@ func (l *CheckEventlog) Check(ctx context.Context, _ *Agent, check *CheckData, _
 		})
 	}
 
-	for _, file := range l.files {
+	eventCodeXPath := buildEventCodeXPath(eventCodes)
+
+	for _, file := range files {
 		log.Tracef("fetching eventlog: %s", file)
-		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers)
+		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers, eventCodeXPath)
 		if err != nil {
+			if explicitChannels {
+				return nil, err
+			}
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -126,11 +134,10 @@ func (l *CheckEventlog) eventListData(event *eventLogEvent, message string) map[
 	}
 
 	return map[string]string{
-		"channel":         event.Channel,
-		"provider":        event.Provider,
 		"file":            event.Channel,
 		"log":             event.Channel,
 		"source":          event.Provider,
+		"provider":        event.Provider,
 		"computer":        event.ComputerName,
 		"id":              fmt.Sprintf("%d", event.EventCode),
 		"eventidentifier": fmt.Sprintf("%d", event.EventIdentifier),
@@ -183,6 +190,23 @@ func matchesEventCodes(eventCode uint64, groups [][]uint64) bool {
 	}
 
 	return true
+}
+
+// maxEventCodeQueryValues limits how many event codes are put into the XPath.
+// More values stay in the Go matcher.
+const maxEventCodeQueryValues = 32
+
+func buildEventCodeXPath(groups [][]uint64) string {
+	if len(groups) != 1 || len(groups[0]) == 0 || len(groups[0]) > maxEventCodeQueryValues {
+		return ""
+	}
+
+	conditions := make([]string, 0, len(groups[0]))
+	for _, eventCode := range groups[0] {
+		conditions = append(conditions, fmt.Sprintf("EventID=%d", eventCode))
+	}
+
+	return strings.Join(conditions, " or ")
 }
 
 func (l *CheckEventlog) splitFilterValues(filter string) []string {
@@ -242,16 +266,18 @@ const (
 	// indexes into eventLogValuePaths
 	valueProvider    = 0
 	valueEventID     = 1
-	valueLevel       = 2
-	valueTimeCreated = 3
-	valueChannel     = 4
-	valueComputer    = 5
-	valueKeywords    = 6
-	valuePathCount   = 7
+	valueQualifiers  = 2
+	valueLevel       = 3
+	valueTimeCreated = 4
+	valueChannel     = 5
+	valueComputer    = 6
+	valueKeywords    = 7
+	valuePathCount   = 8
 
 	channelPathBufferSize = 512
 	eventBatchSize        = 64
 	uint64Size            = 8
+	evtNextTimeoutMS      = 1000
 
 	maskByte   = 0xFF
 	maskUInt16 = 0xFFFF
@@ -265,6 +291,7 @@ const (
 var eventLogValuePaths = [valuePathCount]string{
 	"Event/System/Provider/@Name",
 	"Event/System/EventID",
+	"Event/System/EventID/@Qualifiers",
 	"Event/System/Level",
 	"Event/System/TimeCreated/@SystemTime",
 	"Event/System/Channel",
@@ -332,8 +359,19 @@ func getEventLogChannels(ctx context.Context) ([]string, error) {
 // If matchers is empty, all messages are rendered.
 //
 //nolint:funlen // the query setup is inlined into the event loop
-func getEventLog(ctx context.Context, channel string, newerThan time.Time, matchers []func(*eventLogEvent) bool) ([]eventLogEvent, error) {
-	xpath := fmt.Sprintf(`*[System[TimeCreated[timediff(@SystemTime) <= %d]]]`, time.Since(newerThan).Milliseconds())
+func getEventLog(ctx context.Context, channel string, newerThan time.Time,
+	matchers []func(*eventLogEvent) bool, eventCodeXPath string,
+) ([]eventLogEvent, error) {
+	// EvtQuery handles are thread affine; keep the goroutine on this OS thread
+	// until the result set and all event handles are closed.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	timeFilter := fmt.Sprintf(`TimeCreated[timediff(@SystemTime) <= %d]`, time.Since(newerThan).Milliseconds())
+	xpath := fmt.Sprintf(`*[System[%s]]`, timeFilter)
+	if eventCodeXPath != "" {
+		xpath = fmt.Sprintf(`*[System[(%s) and %s]]`, eventCodeXPath, timeFilter)
+	}
 
 	channelPtr, err := syscall.UTF16PtrFromString(channel)
 	if err != nil {
@@ -391,17 +429,23 @@ func getEventLog(ctx context.Context, channel string, newerThan time.Time, match
 			uintptr(resultSet),
 			uintptr(len(batch)),
 			uintptr(unsafe.Pointer(&batch[0])),
-			0,
+			uintptr(evtNextTimeoutMS),
 			0,
 			uintptr(unsafe.Pointer(&returnedEventCount)),
 		)
-		// Some Windows versions report an exhausted query as ERROR_INVALID_OPERATION with no handles.
-		if errors.Is(err, windows.ERROR_NO_MORE_ITEMS) ||
-			(errors.Is(err, windows.ERROR_INVALID_OPERATION) && returnedEventCount == 0) {
-			return events, nil
-		}
 		if ret == 0 {
-			return nil, fmt.Errorf("EvtNext(%q): %w", channel, err)
+			switch {
+			case errors.Is(err, windows.ERROR_NO_MORE_ITEMS):
+				return events, nil
+			case errors.Is(err, windows.ERROR_INVALID_OPERATION) && returnedEventCount == 0:
+				// Some Windows versions report an exhausted query this way.
+				return events, nil
+			case errors.Is(err, windows.ERROR_TIMEOUT):
+				// The query may still be producing its next batch.
+				continue
+			default:
+				return nil, fmt.Errorf("EvtNext(%q): %w", channel, err)
+			}
 		}
 
 		for _, eventHandle := range batch[:returnedEventCount] {
@@ -476,6 +520,7 @@ func renderEventLogEvent(renderContext, eventHandle windows.Handle, channel stri
 
 	provider := values[valueProvider].stringValue()
 	eventID := values[valueEventID].uint64Value()
+	qualifiers := values[valueQualifiers].uint64Value()
 
 	event := eventLogEvent{
 		ComputerName:    values[valueComputer].stringValue(),
@@ -484,7 +529,7 @@ func renderEventLogEvent(renderContext, eventHandle windows.Handle, channel stri
 		Type:            eventLogType(values[valueLevel].uint64Value(), values[valueKeywords].uint64Value()),
 		TimeWritten:     values[valueTimeCreated].timeValue(),
 		EventCode:       eventID & maskUInt16,
-		EventIdentifier: eventID,
+		EventIdentifier: ((qualifiers & maskUInt16) << 16) | (eventID & maskUInt16),
 	}
 	if event.Channel == "" {
 		event.Channel = channel
@@ -540,10 +585,8 @@ func (c *eventLogPublisherCache) format(event windows.Handle, provider string) s
 		}
 		c.handles[provider] = handle
 	}
-	if handle == 0 {
-		return ""
-	}
-
+	// A collector can receive rendered message text without local publisher
+	// metadata. EvtFormatMessage accepts a null publisher handle for that case.
 	var used uint32
 	ret, _, err := procEvtFormatMessage.Call(
 		uintptr(handle),

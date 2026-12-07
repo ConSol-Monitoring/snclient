@@ -39,37 +39,19 @@ func TestCheckEventlog(t *testing.T) {
 	)
 }
 
-func TestCheckEventlogChannelAlias(t *testing.T) {
-	snc := Agent{}
-
-	// new channel argument
-	res := snc.RunCheck("check_eventlog", []string{"channel=System", "filter=id < 0", "scan-range=-1h"})
-	assert.Equalf(t, CheckExitOK, res.State, "state OK")
-	assert.Regexpf(
-		t,
-		`^OK - No entries found`,
-		string(res.BuildPluginOutput()),
-		"output matches",
-	)
-
-	// new channel attribute with the legacy file argument
-	res = snc.RunCheck("check_eventlog", []string{
-		"file=System",
-		"filter=channel = 'System' and id < 0",
-		"scan-range=-1h",
-	})
-	assert.Equalf(t, CheckExitOK, res.State, "state OK")
-	assert.Regexpf(
-		t,
-		`^OK - No entries found`,
-		string(res.BuildPluginOutput()),
-		"output matches",
-	)
-}
-
 func TestCheckEventlogUnknownChannel(t *testing.T) {
 	snc := Agent{}
 	res := snc.RunCheck("check_eventlog", []string{"file=snclient-no-such-channel"})
+	assert.Equalf(t, CheckExitUnknown, res.State, "state UNKNOWN")
+	assert.Contains(t, string(res.BuildPluginOutput()), "snclient-no-such-channel")
+
+	// A successful channel must not hide the error of an explicitly requested channel.
+	res = snc.RunCheck("check_eventlog", []string{
+		"file=System",
+		"file=snclient-no-such-channel",
+		"filter=id < 0",
+		"scan-range=-1h",
+	})
 	assert.Equalf(t, CheckExitUnknown, res.State, "state UNKNOWN")
 	assert.Contains(t, string(res.BuildPluginOutput()), "snclient-no-such-channel")
 }
@@ -136,6 +118,15 @@ func TestCheckEventlogMatchesEventCodes(t *testing.T) {
 	assert.True(t, matchesEventCodes(100, nil))
 }
 
+func TestEventlogBuildEventCodeXPath(t *testing.T) {
+	assert.Empty(t, buildEventCodeXPath(nil))
+	assert.Equal(t, "EventID=1002", buildEventCodeXPath([][]uint64{{1002}}))
+	assert.Equal(t, "EventID=1 or EventID=2", buildEventCodeXPath([][]uint64{{1, 2}}))
+	assert.Empty(t, buildEventCodeXPath([][]uint64{{1}, {2}}))
+	tooMany := make([]uint64, maxEventCodeQueryValues+1)
+	assert.Empty(t, buildEventCodeXPath([][]uint64{tooMany}))
+}
+
 func TestEventlogGetChannels(t *testing.T) {
 	channels, err := getEventLogChannels(context.Background())
 	require.NoError(t, err)
@@ -144,7 +135,7 @@ func TestEventlogGetChannels(t *testing.T) {
 }
 
 func TestEventlogGetLog(t *testing.T) {
-	events, err := getEventLog(context.Background(), "System", time.Now().Add(-7*24*time.Hour), nil)
+	events, err := getEventLog(context.Background(), "System", time.Now().Add(-7*24*time.Hour), nil, "")
 	require.NoError(t, err)
 	require.NotEmpty(t, events)
 
@@ -157,7 +148,7 @@ func TestEventlogGetLog(t *testing.T) {
 }
 
 func TestEventlogGetLogUnknownChannel(t *testing.T) {
-	_, err := getEventLog(context.Background(), "snclient-no-such-channel", time.Now().Add(-time.Hour), nil)
+	_, err := getEventLog(context.Background(), "snclient-no-such-channel", time.Now().Add(-time.Hour), nil, "")
 	require.Error(t, err)
 }
 
