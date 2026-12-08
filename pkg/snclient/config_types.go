@@ -84,10 +84,20 @@ func checkValue(typ ConfigType, val string) error {
 	return nil
 }
 
+// dataSections hold user-defined keys (update channel names), so unknown
+// keys there are valid.
+var dataSections = map[string]bool{
+	"/settings/updates/channel": true,
+}
+
 // knownSection reports whether the section has its own declared defaults.
 // Unknown sections are allowed (forward compatibility); unknown keys in a
-// known section are a warning.
+// known section are a warning. Data sections with user-defined keys are
+// not known.
 func knownSection(section string) bool {
+	if dataSections[section] {
+		return false
+	}
 	if _, ok := DefaultConfig[section]; ok {
 		return true
 	}

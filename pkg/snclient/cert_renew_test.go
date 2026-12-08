@@ -55,9 +55,12 @@ func TestValidateConfigTypes(t *testing.T) {
 	conf.Section("/settings/OpAMP").Set("future key", "x")
 	// unknown section is allowed (forward compatibility)
 	conf.Section("/settings/new feature").Set("anything", "goes")
+	// the updates channel section holds user-defined channel names
+	conf.Section("/settings/updates/channel").Set("local", "file://./snclient")
 	warnings, err := validateConfigTypes(conf)
 	require.NoError(t, err)
 	assert.Contains(t, warnings, "/settings/OpAMP: unknown key future key")
+	assert.NotContains(t, warnings, "local")
 
 	// bool key with a non-bool value is an error (set via defaults has no
 	// file location, so the message carries only section and key)
