@@ -652,8 +652,12 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 		}
 	}
 
-	if typeErr := validateConfigTypes(config); typeErr != nil {
+	typeWarnings, typeErr := validateConfigTypes(config)
+	if typeErr != nil {
 		return initSet, fmt.Errorf("invalid settings: %s", typeErr.Error())
+	}
+	for _, warning := range typeWarnings {
+		log.Warnf("config: %s", warning)
 	}
 
 	for key, val := range pathSection.data {

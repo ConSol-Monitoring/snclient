@@ -90,6 +90,19 @@ func checkValue(typ ConfigType, val string) error {
 	return nil
 }
 
+// knownSection reports whether the section has its own declared defaults.
+// Unknown sections are allowed (forward compatibility); unknown keys in a
+// known section are a warning.
+func knownSection(section string) bool {
+	if _, ok := DefaultConfig[section]; ok {
+		return true
+	}
+
+	_, ok := moduleConfigDefaults[section]
+
+	return ok
+}
+
 // defaultType resolves the declared type of a key in a section from the
 // nested typed defaults. It follows the same inheritance the values use:
 // the section's own defaults (including the dynamic sections registered by
@@ -143,25 +156,30 @@ func staticType(section, key string) (ConfigType, bool) {
 }
 
 // validateConfigTypes checks every value that has a declared type in the
-// nested defaults. Unknown sections and untyped keys are allowed
-// (forward compatibility). A typed value that fails its type check is an
-// error.
-func validateConfigTypes(conf *Config) error {
+// nested defaults. A typed value that fails its type check is an error. An
+// unknown key in a known section is a warning. Unknown sections are allowed
+// (forward compatibility).
+func validateConfigTypes(conf *Config) (warnings []string, err error) {
 	for _, name := range conf.SectionNames() {
 		section := conf.sections[name]
+		known := knownSection(name)
 		for _, key := range section.keys {
 			typ, typed := defaultType(name, key)
 			if !typed {
+				if known {
+					warnings = append(warnings, fmt.Sprintf("%s: unknown key %s", name, key))
+				}
+
 				continue
 			}
 			// validate the macro-resolved value, the same one the getters read
 			if val, ok := section.GetString(key); ok {
-				if err := checkValue(typ, val); err != nil {
-					return fmt.Errorf("%s: %s: %s", name, key, err.Error())
+				if err = checkValue(typ, val); err != nil {
+					return warnings, fmt.Errorf("%s: %s: %s", name, key, err.Error())
 				}
 			}
 		}
 	}
 
-	return nil
+	return warnings, nil
 }

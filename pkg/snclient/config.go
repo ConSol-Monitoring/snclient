@@ -89,6 +89,7 @@ var DefaultConfig = map[string]TypedConfigData{
 	},
 	"/settings/check/logfile": {
 		"max lines per file limit": intDef(fmt.Sprintf("%d", maxLinesPerFileMax)),
+		"allowed pattern":          strDef(""),
 	},
 	"/settings/check/multi": {
 		"max checks": intDef(fmt.Sprintf("%d", defaultMaxChecks)),
@@ -105,7 +106,8 @@ var DefaultConfig = map[string]TypedConfigData{
 		"command":         strDef(""),
 	},
 	"/settings/log": {
-		"level": strDef("info"),
+		"level":     strDef("info"),
+		"file name": strDef(""),
 	},
 	"/settings/system/default": {},
 	"/settings/external scripts": {

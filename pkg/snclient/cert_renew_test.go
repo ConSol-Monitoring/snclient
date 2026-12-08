@@ -51,21 +51,24 @@ func TestValidateConfigTypes(t *testing.T) {
 	conf := NewConfig(false)
 	conf.Section("/settings/OpAMP").Set("request timeout", "30")
 	conf.Section("/modules").Set("OpAMPClient", "enabled")
-	// untyped key and unknown section are allowed
+	// unknown key in a known section is a warning
 	conf.Section("/settings/OpAMP").Set("future key", "x")
+	// unknown section is allowed (forward compatibility)
 	conf.Section("/settings/new feature").Set("anything", "goes")
-	require.NoError(t, validateConfigTypes(conf))
+	warnings, err := validateConfigTypes(conf)
+	require.NoError(t, err)
+	assert.Contains(t, warnings, "/settings/OpAMP: unknown key future key")
 
 	// bool key with a non-bool value is an error
 	conf.Section("/modules").Set("OpAMPClient", "maybe")
-	err := validateConfigTypes(conf)
+	_, err = validateConfigTypes(conf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "OpAMPClient")
 
 	// duration key with a non-duration value is an error
 	conf.Section("/modules").Set("OpAMPClient", "enabled")
 	conf.Section("/settings/system/default").Set("metrics interval", "soon")
-	err = validateConfigTypes(conf)
+	_, err = validateConfigTypes(conf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "metrics interval")
 }
