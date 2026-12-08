@@ -20,9 +20,9 @@ func init() {
 		NewProcessMemoryWatcherHandler,
 		ConfigInit{
 			TypedConfigData{
-				"check interval":       durDef("5s"),
-				"memory limit":         sizeDef("512MiB"),
-				"ProcessMemoryWatcher": boolDef("enabled"),
+				"check interval":       TypedKey{"5s", TypeDuration},
+				"memory limit":         TypedKey{"512MiB", TypeBytes},
+				"ProcessMemoryWatcher": TypedKey{"enabled", TypeBool},
 			},
 		},
 	)

@@ -30,9 +30,9 @@ const (
 
 // DefaultSystemTaskConfig sets defaults for windows and unix system task
 var DefaultSystemTaskConfig = TypedConfigData{
-	"default buffer length": durDef("15m"),
-	"device filter":         reDef("^veth"),
-	"metrics interval":      durDef("5s"),
+	"default buffer length": TypedKey{"15m", TypeDuration},
+	"device filter":         TypedKey{"^veth", TypeRegexp},
+	"metrics interval":      TypedKey{"5s", TypeDuration},
 }
 
 // initialization function first discovers partitions

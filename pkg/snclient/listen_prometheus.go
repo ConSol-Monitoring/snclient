@@ -16,8 +16,8 @@ func init() {
 		NewHandlerPrometheus,
 		ConfigInit{
 			TypedConfigData{
-				"port":    strDef("9999"),
-				"use ssl": boolDef("true"),
+				"port":    TypedKey{"9999", TypeString},
+				"use ssl": TypedKey{"true", TypeBool},
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,

@@ -5,16 +5,16 @@ import (
 )
 
 var defaultManagedExporterConfig = TypedConfigData{
-	"agent path":       strDef(""),
-	"agent args":       strDef(""),
-	"agent address":    strDef("127.0.0.1:9990"),
-	"agent max memory": strDef("256M"),
-	"agent user":       strDef(""),
-	"port":             strDef("${/settings/WEB/server/port}"),
-	"use ssl":          boolDef("${/settings/WEB/server/use ssl}"),
-	"url prefix":       strDef("/"),
-	"url match":        strDef("/metrics"),
-	"kill orphaned":    boolDef("enabled"),
+	"agent path":       TypedKey{"", TypeString},
+	"agent args":       TypedKey{"", TypeString},
+	"agent address":    TypedKey{"127.0.0.1:9990", TypeString},
+	"agent max memory": TypedKey{"256M", TypeString},
+	"agent user":       TypedKey{"", TypeString},
+	"port":             TypedKey{"${/settings/WEB/server/port}", TypeString},
+	"use ssl":          TypedKey{"${/settings/WEB/server/use ssl}", TypeBool},
+	"url prefix":       TypedKey{"/", TypeString},
+	"url match":        TypedKey{"/metrics", TypeString},
+	"kill orphaned":    TypedKey{"enabled", TypeBool},
 }
 
 func init() {

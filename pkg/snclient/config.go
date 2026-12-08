@@ -45,114 +45,114 @@ const (
 
 var DefaultConfig = map[string]TypedConfigData{
 	"/modules": {
-		"OpAMPClient":            boolDef("disabled"),
-		"Logrotate":              boolDef("enabled"),
-		"ProcessMemoryWatcher":   boolDef("enabled"),
-		"CheckSystem":            boolDef("enabled"),
-		"CheckSystemUnix":        boolDef("enabled"),
-		"CheckAlias":             boolDef("enabled"),
-		"CheckMulti":             boolDef("enabled"),
-		"CheckExternalScripts":   boolDef("disabled"),
-		"CheckDisk":              boolDef("enabled"),
-		"CheckDriveIO":           boolDef("enabled"),
-		"CheckSwapIO":            boolDef("enabled"),
-		"CheckWMI":               boolDef("disabled"),
-		"CheckLogFile":           boolDef("disabled"),
-		"CheckBuiltinPlugins":    boolDef("disabled"),
-		"NRPEServer":             boolDef("disabled"),
-		"WEBServer":              boolDef("enabled"),
-		"WEBAdminServer":         boolDef("disabled"),
-		"PrometheusServer":       boolDef("disabled"),
-		"NodeExporterServer":     boolDef("disabled"),
-		"WindowsExporterServer":  boolDef("disabled"),
-		"ExporterExporterServer": boolDef("disabled"),
-		"ManagedExporterServer":  boolDef("disabled"),
-		"Updates":                boolDef("enabled"),
+		"OpAMPClient":            TypedKey{"disabled", TypeBool},
+		"Logrotate":              TypedKey{"enabled", TypeBool},
+		"ProcessMemoryWatcher":   TypedKey{"enabled", TypeBool},
+		"CheckSystem":            TypedKey{"enabled", TypeBool},
+		"CheckSystemUnix":        TypedKey{"enabled", TypeBool},
+		"CheckAlias":             TypedKey{"enabled", TypeBool},
+		"CheckMulti":             TypedKey{"enabled", TypeBool},
+		"CheckExternalScripts":   TypedKey{"disabled", TypeBool},
+		"CheckDisk":              TypedKey{"enabled", TypeBool},
+		"CheckDriveIO":           TypedKey{"enabled", TypeBool},
+		"CheckSwapIO":            TypedKey{"enabled", TypeBool},
+		"CheckWMI":               TypedKey{"disabled", TypeBool},
+		"CheckLogFile":           TypedKey{"disabled", TypeBool},
+		"CheckBuiltinPlugins":    TypedKey{"disabled", TypeBool},
+		"NRPEServer":             TypedKey{"disabled", TypeBool},
+		"WEBServer":              TypedKey{"enabled", TypeBool},
+		"WEBAdminServer":         TypedKey{"disabled", TypeBool},
+		"PrometheusServer":       TypedKey{"disabled", TypeBool},
+		"NodeExporterServer":     TypedKey{"disabled", TypeBool},
+		"WindowsExporterServer":  TypedKey{"disabled", TypeBool},
+		"ExporterExporterServer": TypedKey{"disabled", TypeBool},
+		"ManagedExporterServer":  TypedKey{"disabled", TypeBool},
+		"Updates":                TypedKey{"enabled", TypeBool},
 	},
 	"/settings/default": {
-		"nasty characters":         strDef(DefaultNastyCharacters),
-		"allow control characters": boolDef("false"),
+		"nasty characters":         TypedKey{DefaultNastyCharacters, TypeString},
+		"allow control characters": TypedKey{"false", TypeBool},
 	},
 	"/settings/wmi": {
 		// number of WMI queries that may run in parallel; <= 1 uses the default client
-		"worker pool": intDef("3"),
+		"worker pool": TypedKey{"3", TypeInt},
 	},
 	"/settings/updates": {
-		"channel": strDef("stable"),
+		"channel": TypedKey{"stable", TypeString},
 	},
 	"/settings/updates/channel": {
-		"stable": strDef("https://api.github.com/repos/ConSol-monitoring/snclient/releases"),
-		"dev":    strDef("https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts"),
+		"stable": TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/releases", TypeString},
+		"dev":    TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts", TypeString},
 	},
 	"/settings/check/files": {
-		"max files limit": intDef(fmt.Sprintf("%d", CheckFilesMaxFilesLimit)),
+		"max files limit": TypedKey{fmt.Sprintf("%d", CheckFilesMaxFilesLimit), TypeInt},
 	},
 	"/settings/check/logfile": {
-		"max lines per file limit": intDef(fmt.Sprintf("%d", maxLinesPerFileMax)),
-		"allowed pattern":          strDef(""),
+		"max lines per file limit": TypedKey{fmt.Sprintf("%d", maxLinesPerFileMax), TypeInt},
+		"allowed pattern":          TypedKey{"", TypeStringList},
 	},
 	"/settings/check/multi": {
-		"max checks": intDef(fmt.Sprintf("%d", defaultMaxChecks)),
+		"max checks": TypedKey{fmt.Sprintf("%d", defaultMaxChecks), TypeInt},
 	},
 	"/settings/builtin plugins/default": {
-		"disabled": boolDef("false"),
+		"disabled": TypedKey{"false", TypeBool},
 	},
 	"/settings/external scripts/alias/default": {
-		"ignore perfdata": boolDef("false"),
-		"command":         strDef(""),
+		"ignore perfdata": TypedKey{"false", TypeBool},
+		"command":         TypedKey{"", TypeString},
 	},
 	"/settings/external scripts/scripts/default": {
-		"ignore perfdata": boolDef("false"),
-		"command":         strDef(""),
+		"ignore perfdata": TypedKey{"false", TypeBool},
+		"command":         TypedKey{"", TypeString},
 	},
 	"/settings/log": {
-		"level":     strDef("info"),
-		"file name": strDef(""),
+		"level":     TypedKey{"info", TypeString},
+		"file name": TypedKey{"", TypeString},
 	},
 	"/settings/system/default": {},
 	"/settings/external scripts": {
-		"timeout":                  durDef("60"),
-		"script root":              strDef("${scripts}"), // root path of all scripts
-		"script path":              strDef(""),           // load scripts from this folder automatically
-		"allow arguments":          boolDef("false"),
-		"allow nasty characters":   boolDef("false"),
-		"allow control characters": boolDef("false"),
-		"ignore perfdata":          boolDef("false"),
+		"timeout":                  TypedKey{"60", TypeDuration},
+		"script root":              TypedKey{"${scripts}", TypeString}, // root path of all scripts
+		"script path":              TypedKey{"", TypeString},           // load scripts from this folder automatically
+		"allow arguments":          TypedKey{"false", TypeBool},
+		"allow nasty characters":   TypedKey{"false", TypeBool},
+		"allow control characters": TypedKey{"false", TypeBool},
+		"ignore perfdata":          TypedKey{"false", TypeBool},
 	},
 	"/settings/external scripts/wrappings": {
-		"bat": strDef(`${script root}\%SCRIPT% %ARGS%`),
-		"ps1": strDef(`cmd /c echo ` +
+		"bat": TypedKey{`${script root}\%SCRIPT% %ARGS%`, TypeString},
+		"ps1": TypedKey{`cmd /c echo ` +
 			`If (-Not (Test-Path "${script root}\%SCRIPT%") ) ` +
 			`{ Write-Host "UNKNOWN: Script ` + "`\"%SCRIPT%`\" not found.\"; exit(3) }; " +
 			`${script root}\%SCRIPT% $ARGS$; ` +
-			`exit($lastexitcode) | ` + POWERSHELL + ` -command -`),
-		"vbs": strDef(`cscript.exe //T:30 //NoLogo "${script root}\%SCRIPT%" %ARGS%`),
+			`exit($lastexitcode) | ` + POWERSHELL + ` -command -`, TypeString},
+		"vbs": TypedKey{`cscript.exe //T:30 //NoLogo "${script root}\%SCRIPT%" %ARGS%`, TypeString},
 	},
 }
 
 var DefaultListenTCPConfig = TypedConfigData{
-	"allowed hosts":       strDef("127.0.0.1, [::1]"),
-	"bind to":             strDef(""),
-	"cache allowed hosts": boolDef("1"),
-	"certificate":         strDef("${certificate-path}/server.crt"),
-	"certificate key":     strDef("${certificate-path}/server.key"),
-	"timeout":             durDef("30"),
-	"use ssl":             boolDef("0"),
+	"allowed hosts":       TypedKey{"127.0.0.1, [::1]", TypeStringList},
+	"bind to":             TypedKey{"", TypeString},
+	"cache allowed hosts": TypedKey{"1", TypeBool},
+	"certificate":         TypedKey{"${certificate-path}/server.crt", TypeString},
+	"certificate key":     TypedKey{"${certificate-path}/server.key", TypeString},
+	"timeout":             TypedKey{"30", TypeDuration},
+	"use ssl":             TypedKey{"0", TypeBool},
 }
 
 var DefaultListenHTTPConfig = TypedConfigData{
-	"password":         strDef(DefaultPassword),
-	"require password": boolDef("true"),
-	"use hsts header":  boolDef("false"),
+	"password":         TypedKey{DefaultPassword, TypeString},
+	"require password": TypedKey{"true", TypeBool},
+	"use hsts header":  TypedKey{"false", TypeBool},
 }
 
 var DefaultHTTPClientConfig = TypedConfigData{
-	"insecure":            boolDef("false"),
-	"tls min version":     strDef("tls1.2"),
-	"request timeout":     intDef("60"),
-	"username":            strDef(""),
-	"password":            strDef(""),
-	"client certificates": strDef(""),
+	"insecure":            TypedKey{"false", TypeBool},
+	"tls min version":     TypedKey{"tls1.2", TypeString},
+	"request timeout":     TypedKey{"60", TypeInt},
+	"username":            TypedKey{"", TypeString},
+	"password":            TypedKey{"", TypeString},
+	"client certificates": TypedKey{"", TypeStringList},
 }
 
 func init() {

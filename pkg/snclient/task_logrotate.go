@@ -18,7 +18,7 @@ func init() {
 		NewLogrotateHandler,
 		ConfigInit{
 			TypedConfigData{
-				"max size": sizeDef("0"),
+				"max size": TypedKey{"0", TypeBytes},
 			},
 		},
 	)

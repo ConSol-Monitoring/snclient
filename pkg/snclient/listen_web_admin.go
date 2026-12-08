@@ -32,9 +32,9 @@ func init() {
 		NewHandlerAdmin,
 		ConfigInit{
 			TypedConfigData{
-				"port":            strDef("${/settings/WEB/server/port}"),
-				"use ssl":         boolDef("${/settings/WEB/server/use ssl}"),
-				"allow arguments": boolDef("true"),
+				"port":            TypedKey{"${/settings/WEB/server/port}", TypeString},
+				"use ssl":         TypedKey{"${/settings/WEB/server/use ssl}", TypeBool},
+				"allow arguments": TypedKey{"true", TypeBool},
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,

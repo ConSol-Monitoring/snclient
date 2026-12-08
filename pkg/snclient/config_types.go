@@ -21,6 +21,7 @@ const (
 	TypeDuration
 	TypeBytes
 	TypeRegexp
+	TypeStringList
 )
 
 // TypedKey is a default value with its declared type.
@@ -50,13 +51,6 @@ func (d TypedConfigData) data() ConfigData {
 	return out
 }
 
-func strDef(val string) TypedKey  { return TypedKey{val, TypeString} }
-func boolDef(val string) TypedKey { return TypedKey{val, TypeBool} }
-func intDef(val string) TypedKey  { return TypedKey{val, TypeInt} }
-func durDef(val string) TypedKey  { return TypedKey{val, TypeDuration} }
-func sizeDef(val string) TypedKey { return TypedKey{val, TypeBytes} }
-func reDef(val string) TypedKey   { return TypedKey{val, TypeRegexp} }
-
 // checkValue validates a raw value against its declared type.
 func checkValue(typ ConfigType, val string) error {
 	if val == "" {
@@ -84,7 +78,7 @@ func checkValue(typ ConfigType, val string) error {
 			return fmt.Errorf("not a regexp")
 		}
 	default:
-		// TypeString has no validation
+		// TypeString and TypeStringList have no validation
 	}
 
 	return nil

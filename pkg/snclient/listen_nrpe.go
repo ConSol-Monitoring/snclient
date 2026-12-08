@@ -16,10 +16,10 @@ func init() {
 		NewHandlerNRPE,
 		ConfigInit{
 			TypedConfigData{
-				"port":                   strDef("5666"),
-				"use ssl":                boolDef("true"),
-				"allow arguments":        boolDef("true"),
-				"allow nasty characters": boolDef("false"),
+				"port":                   TypedKey{"5666", TypeString},
+				"use ssl":                TypedKey{"true", TypeBool},
+				"allow arguments":        TypedKey{"true", TypeBool},
+				"allow nasty characters": TypedKey{"false", TypeBool},
 			},
 			"/settings/default",
 			DefaultListenTCPConfig,

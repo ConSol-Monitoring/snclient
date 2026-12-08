@@ -8,11 +8,11 @@ func init() {
 		NewHandlerNodeExporter,
 		ConfigInit{
 			TypedConfigData{
-				"agent path":    strDef("/usr/lib/snclient/node_exporter"),
-				"agent args":    strDef(""),
-				"agent address": strDef("127.0.0.1:9990"),
-				"agent user":    strDef("nobody"),
-				"url prefix":    strDef("/node"),
+				"agent path":    TypedKey{"/usr/lib/snclient/node_exporter", TypeString},
+				"agent args":    TypedKey{"", TypeString},
+				"agent address": TypedKey{"127.0.0.1:9990", TypeString},
+				"agent user":    TypedKey{"nobody", TypeString},
+				"url prefix":    TypedKey{"/node", TypeString},
 			},
 			defaultManagedExporterConfig,
 			"/settings/default",

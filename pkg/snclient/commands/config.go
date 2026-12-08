@@ -31,6 +31,13 @@ func init() {
 }
 
 func configTest(_ *cobra.Command, _ []string) {
+	checkConfigAndExit()
+}
+
+// checkConfigAndExit loads the current configuration and exits with an error
+// code if it fails to parse or type-check. Used by both config check and the
+// top-level check command.
+func checkConfigAndExit() {
 	agentFlags.Mode = snclient.ModeOneShot
 	setInteractiveStdoutLogger()
 	snc := snclient.NewAgentSimple(agentFlags)

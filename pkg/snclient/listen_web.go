@@ -20,10 +20,10 @@ func init() {
 		NewHandlerWeb,
 		ConfigInit{
 			TypedConfigData{
-				"port":                   strDef("8443"),
-				"use ssl":                boolDef("1"),
-				"allow arguments":        boolDef("true"),
-				"allow nasty characters": boolDef("false"),
+				"port":                   TypedKey{"8443", TypeString},
+				"use ssl":                TypedKey{"1", TypeBool},
+				"allow arguments":        TypedKey{"true", TypeBool},
+				"allow nasty characters": TypedKey{"false", TypeBool},
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,
