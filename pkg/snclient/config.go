@@ -74,6 +74,10 @@ var DefaultConfig = map[string]ConfigData{
 		"stable": "https://api.github.com/repos/ConSol-monitoring/snclient/releases",
 		"dev":    "https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts",
 	},
+	"/settings/check/eventlog": {
+		"log access":   "all",
+		"allowed logs": "",
+	},
 	"/settings/external scripts": {
 		"timeout":                  "60",
 		"script root":              "${scripts}", // root path of all scripts
