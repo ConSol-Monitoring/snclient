@@ -114,7 +114,8 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 				check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "rss",
-					Name:          fmt.Sprintf("%s rss", service),
+					Name:          service,
+					Suffix:        " rss",
 					Value:         convert.Int64(listEntry["rss"]),
 					Unit:          "B",
 					Warning:       check.warnThreshold,
@@ -123,7 +124,8 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 				},
 				&CheckMetric{
 					ThresholdName: "vms",
-					Name:          fmt.Sprintf("%s vms", service),
+					Name:          service,
+					Suffix:        " vms",
 					Value:         convert.Int64(listEntry["vms"]),
 					Unit:          "B",
 					Warning:       check.warnThreshold,
@@ -135,12 +137,14 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 			check.result.Metrics = append(
 				check.result.Metrics,
 				&CheckMetric{
-					Name:  fmt.Sprintf("%s rss", service),
-					Value: "U",
+					Name:   service,
+					Suffix: " rss",
+					Value:  "U",
 				},
 				&CheckMetric{
-					Name:  fmt.Sprintf("%s vms", service),
-					Value: "U",
+					Name:   service,
+					Suffix: " vms",
+					Value:  "U",
 				},
 			)
 		}
@@ -152,7 +156,8 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 				check.result.Metrics,
 				&CheckMetric{
 					ThresholdName: "cpu",
-					Name:          fmt.Sprintf("%s cpu", service),
+					Name:          service,
+					Suffix:        " cpu",
 					Value:         convert.Float64(listEntry["cpu"]),
 					Unit:          "%",
 					Warning:       check.warnThreshold,
@@ -164,8 +169,9 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 			check.result.Metrics = append(
 				check.result.Metrics,
 				&CheckMetric{
-					Name:  fmt.Sprintf("%s cpu", service),
-					Value: "U",
+					Name:   service,
+					Suffix: " cpu",
+					Value:  "U",
 				},
 			)
 		}
@@ -176,7 +182,8 @@ func (l *CheckService) addServiceMetrics(service string, serviceState float64, c
 			check.result.Metrics,
 			&CheckMetric{
 				ThresholdName: "tasks",
-				Name:          fmt.Sprintf("%s tasks", service),
+				Name:          service,
+				Suffix:        " tasks",
 				Value:         convert.Int64(listEntry["tasks"]),
 				Unit:          "",
 				Warning:       check.warnThreshold,

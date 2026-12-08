@@ -9,7 +9,7 @@ import (
 
 // get open tcp connections from the windows iphlpapi via gopsutil library
 func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error {
-	counter, err := l.getNetstat(ctx, "tcp4")
+	counter, err := l.getNetstat(ctx, check, "tcp4")
 	if err != nil {
 		return err
 	}
@@ -19,7 +19,7 @@ func (l *CheckConnections) addIPV4(ctx context.Context, check *CheckData) error 
 }
 
 func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error {
-	counter, err := l.getNetstat(ctx, "tcp6")
+	counter, err := l.getNetstat(ctx, check, "tcp6")
 	if err != nil {
 		return err
 	}
@@ -28,7 +28,7 @@ func (l *CheckConnections) addIPV6(ctx context.Context, check *CheckData) error 
 	return nil
 }
 
-func (l *CheckConnections) getNetstat(ctx context.Context, kind string) ([]uint64, error) {
+func (l *CheckConnections) getNetstat(ctx context.Context, check *CheckData, kind string) ([]uint64, error) {
 	connections, err := net.ConnectionsWithContext(ctx, kind)
 	if err != nil {
 		return nil, fmt.Errorf("fetching %s connections failed with error: %s", kind, err.Error())
@@ -37,6 +37,9 @@ func (l *CheckConnections) getNetstat(ctx context.Context, kind string) ([]uint6
 	counter := make([]uint64, tcpStateMAX-1)
 
 	for idx := range connections {
+		if !l.matchPorts(check, uint64(connections[idx].Laddr.Port), uint64(connections[idx].Raddr.Port)) {
+			continue
+		}
 		// available states: https://learn.microsoft.com/en-us/windows/win32/api/tcpmib/ne-tcpmib-mib_tcp_state
 		// Status is a fixed english string, converted from the numeric tcp state in gopsutil net_windows.go
 		switch connections[idx].Status {

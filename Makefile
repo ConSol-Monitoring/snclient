@@ -83,7 +83,7 @@ WINDOWS_EXPORTER_VERSION_I386=0.24.0
 WINDOWS_EXPORTER_FILE_I386=windows_exporter-$(WINDOWS_EXPORTER_VERSION_I386)
 WINDOWS_EXPORTER_URL_I386=https://github.com/prometheus-community/windows_exporter/releases/download/v$(WINDOWS_EXPORTER_VERSION_I386)/
 
-WINDOWS_EXPORTER_VERSION=0.32.1
+WINDOWS_EXPORTER_VERSION=0.32.2
 WINDOWS_EXPORTER_FILE=windows_exporter-$(WINDOWS_EXPORTER_VERSION)
 WINDOWS_EXPORTER_URL=https://github.com/prometheus-community/windows_exporter/releases/download/v$(WINDOWS_EXPORTER_VERSION)
 
@@ -363,6 +363,7 @@ clean:
 	rm -rf $(TOOLSFOLDER)
 	rm -rf dist/
 	rm -rf windist/
+	rm -rf packaging/winget/[0-9]*.[0-9]*.[0-9]*
 	rm -rf build-deb/
 	rm -rf build-rpm/
 	rm -f release_notes.txt
@@ -472,7 +473,6 @@ windist: | dist
 		-e 's/^max size =.*/max size = 10MiB/g' \
 		windist/snclient.ini
 	todos windist/snclient.ini
-
 
 snclient: build snclient.ini
 
@@ -615,10 +615,10 @@ apk: | dist
 	cd snclient-$(VERSION) && abuild -F -d checksum
 	cd snclient-$(VERSION) && abuild -F -d fetch
 	cd snclient-$(VERSION) && abuild -F -d package
-	cd snclient-$(VERSION) && abuild -F -d rootpkg
-	mv $$HOME/packages/snclient*/*/snclient-*.apk $(APKFILE)
+	cd snclient-$(VERSION) && abuild -F -d -P $(CURDIR)/apk-repo rootpkg
+	mv apk-repo/*/*/snclient-$(VERSION)-r*.apk $(APKFILE)
 	rm -rf snclient-$(VERSION)
-	rm -rf $$HOME/packages
+	rm -rf apk-repo
 	rm -rf $$HOME/.abuild
 
 osx: | dist

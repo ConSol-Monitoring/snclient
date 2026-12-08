@@ -238,7 +238,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 		check.result.Metrics = append(
 			check.result.Metrics,
 			&CheckMetric{
-				Name:          data["drive"] + "_read_count",
+				Name:          data["drive"],
+				Suffix:        "_read_count",
 				ThresholdName: "read_count",
 				Value:         convert.Float64(data["read_count"]),
 				Unit:          "c",
@@ -247,7 +248,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_read_bytes",
+				Name:          data["drive"],
+				Suffix:        "_read_bytes",
 				ThresholdName: "read_bytes",
 				Value:         convert.Float64(data["read_bytes"]),
 				Unit:          "c",
@@ -256,7 +258,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_read_time",
+				Name:          data["drive"],
+				Suffix:        "_read_time",
 				ThresholdName: "read_time",
 				Value:         convert.Float64(data["read_time"]),
 				Unit:          "ms",
@@ -265,7 +268,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_write_count",
+				Name:          data["drive"],
+				Suffix:        "_write_count",
 				ThresholdName: "write_count",
 				Value:         convert.Float64(data["write_count"]),
 				Unit:          "c",
@@ -274,7 +278,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_write_bytes",
+				Name:          data["drive"],
+				Suffix:        "_write_bytes",
 				ThresholdName: "write_bytes",
 				Value:         convert.Float64(data["write_bytes"]),
 				Unit:          "c",
@@ -283,7 +288,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_write_time",
+				Name:          data["drive"],
+				Suffix:        "_write_time",
 				ThresholdName: "write_time",
 				Value:         convert.Float64(data["write_time"]),
 				Unit:          "ms",
@@ -292,7 +298,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 				Min:           &Zero,
 			},
 			&CheckMetric{
-				Name:          data["drive"] + "_utilization",
+				Name:          data["drive"],
+				Suffix:        "_utilization",
 				ThresholdName: "utilization",
 				Value:         convert.Float64(data["utilization"]),
 				Unit:          "%",
@@ -307,7 +314,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 			check.result.Metrics = append(
 				check.result.Metrics,
 				&CheckMetric{
-					Name:          data["drive"] + "_queue_depth",
+					Name:          data["drive"],
+					Suffix:        "_queue_depth",
 					ThresholdName: "queue_depth",
 					Value:         convert.Float64(data["queue_depth"]),
 					Unit:          "",
@@ -320,7 +328,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 			check.result.Metrics = append(
 				check.result.Metrics,
 				&CheckMetric{
-					Name:          data["drive"] + "_io_time",
+					Name:          data["drive"],
+					Suffix:        "_io_time",
 					ThresholdName: "io_time",
 					Value:         convert.Float64(data["io_time"]),
 					Unit:          "ms",
@@ -329,7 +338,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 					Min:           &Zero,
 				},
 				&CheckMetric{
-					Name:          data["drive"] + "_weighted_io",
+					Name:          data["drive"],
+					Suffix:        "_weighted_io",
 					ThresholdName: "weighted_io",
 					Value:         convert.Float64(data["weighted_io"]),
 					Unit:          "",
@@ -338,7 +348,8 @@ func (l *CheckDriveIO) addMetrics(check *CheckData) {
 					Min:           &Zero,
 				},
 				&CheckMetric{
-					Name:          data["drive"] + "_iops_in_progress",
+					Name:          data["drive"],
+					Suffix:        "_iops_in_progress",
 					ThresholdName: "iops_in_progress",
 					Value:         convert.Float64(data["iops_in_progress"]),
 					Unit:          "",

@@ -1508,7 +1508,7 @@ func (cl *ConditionList) filterForSpecializedKeyword(keyword string, entry map[s
 
 	var metricMessage string
 	if metric != nil {
-		metricMessage = fmt.Sprintf("Processing for metric with name: '%s' and threshold name: '%s' \n", metric.Name, metric.ThresholdName)
+		metricMessage = fmt.Sprintf("Processing for metric with name: '%s' and threshold name: '%s' \n", metric.Key(), metric.ThresholdName)
 	}
 	var conditionMessage string
 	if conditionThatPermitsEntry != nil {

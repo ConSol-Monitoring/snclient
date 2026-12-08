@@ -647,7 +647,7 @@ func (l *CheckMulti) executeChildChecks(
 func appendChildMetrics(allMetrics []*CheckMetric, res *CheckResult, tag string) []*CheckMetric {
 	for _, m := range res.Metrics {
 		metricCopy := *m
-		metricCopy.Name = fmt.Sprintf("%s::%s", tag, m.Name)
+		metricCopy.Prefix = fmt.Sprintf("%s::%s", tag, m.Prefix)
 		metricCopy.SkipStateCheck = true
 		allMetrics = append(allMetrics, &metricCopy)
 	}

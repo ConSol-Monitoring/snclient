@@ -377,7 +377,7 @@ func (l *CheckDrivesize) addMetrics(metricPrefix string, drive map[string]string
 		check.warnThreshold = check.TransformMultipleKeywords([]string{"free_pct", "free_bytes", "free %"}, "free", check.warnThreshold)
 		check.critThreshold = check.TransformMultipleKeywords([]string{"free_pct", "free_bytes", "free %"}, "free", check.critThreshold)
 		perfLabel := fmt.Sprintf("%s free", metricPrefix)
-		check.AddBytePercentMetrics("free", perfLabel, magic*float64(usage.Free), magic*float64(total), drive)
+		check.AddBytePercentMetrics("free", metricPrefix, " free", magic*float64(usage.Free), magic*float64(total), drive)
 		check.processMetricsWithSpecializedKeyword("drive", perfLabel, drive)
 	}
 
@@ -386,7 +386,7 @@ func (l *CheckDrivesize) addMetrics(metricPrefix string, drive map[string]string
 		check.warnThreshold = check.TransformMultipleKeywords([]string{"used_pct", "used_bytes", "used %"}, "used", check.warnThreshold)
 		check.critThreshold = check.TransformMultipleKeywords([]string{"used_pct", "used_bytes", "used %"}, "used", check.critThreshold)
 		perfLabel := fmt.Sprintf("%s used", metricPrefix)
-		check.AddBytePercentMetrics("used", perfLabel, magic*float64(usage.Used), magic*float64(total), drive)
+		check.AddBytePercentMetrics("used", metricPrefix, " used", magic*float64(usage.Used), magic*float64(total), drive)
 		check.processMetricsWithSpecializedKeyword("drive", perfLabel, drive)
 	}
 
@@ -396,7 +396,7 @@ func (l *CheckDrivesize) addMetrics(metricPrefix string, drive map[string]string
 		check.warnThreshold = check.TransformMultipleKeywords([]string{"inodes_used_pct", "inodes_used %"}, "inodes_used", check.warnThreshold)
 		check.critThreshold = check.TransformMultipleKeywords([]string{"inodes_used_pct", "inodes_used %"}, "inodes_used", check.critThreshold)
 		perfLabel := fmt.Sprintf("%s inodes_used", metricPrefix)
-		check.AddPercentMetrics("inodes_used", perfLabel, float64(usage.InodesUsed), float64(usage.InodesTotal), drive)
+		check.AddPercentMetrics("inodes_used", metricPrefix, " inodes_used", float64(usage.InodesUsed), float64(usage.InodesTotal), drive)
 		check.processMetricsWithSpecializedKeyword("drive", perfLabel, drive)
 	}
 
@@ -405,7 +405,7 @@ func (l *CheckDrivesize) addMetrics(metricPrefix string, drive map[string]string
 		check.warnThreshold = check.TransformMultipleKeywords([]string{"inodes_free_pct", "inodes_free %"}, "inodes_free", check.warnThreshold)
 		check.critThreshold = check.TransformMultipleKeywords([]string{"inodes_free_pct", "inodes_free %"}, "inodes_free", check.critThreshold)
 		perfLabel := fmt.Sprintf("%s inodes_free", metricPrefix)
-		check.AddPercentMetrics("inodes_free", perfLabel, float64(usage.InodesFree), float64(usage.InodesTotal), drive)
+		check.AddPercentMetrics("inodes_free", metricPrefix, " inodes_free", float64(usage.InodesFree), float64(usage.InodesTotal), drive)
 		check.processMetricsWithSpecializedKeyword("drive", perfLabel, drive)
 	}
 }
@@ -464,10 +464,10 @@ func (l *CheckDrivesize) addTotal(check *CheckData) {
 	}
 
 	if check.HasMetric("free") || check.HasMetric("free_bytes") {
-		check.AddBytePercentMetrics("free", drive["drive"]+" free", float64(free), float64(total), map[string]string{})
+		check.AddBytePercentMetrics("free", drive["drive"], " free", float64(free), float64(total), map[string]string{})
 	}
 	if check.HasMetric("used") || check.HasMetric("used_bytes") {
-		check.AddBytePercentMetrics("used", drive["drive"]+" used", float64(used), float64(total), map[string]string{})
+		check.AddBytePercentMetrics("used", drive["drive"], " used", float64(used), float64(total), map[string]string{})
 	}
 }
 

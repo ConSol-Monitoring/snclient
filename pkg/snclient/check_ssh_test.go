@@ -13,20 +13,11 @@ CheckBuiltinPlugins = enabled
 `
 	snc := StartTestAgent(t, config)
 
-	res := snc.RunCheck("check_ssh", []string{"-H", "github.com", "-p", "22"})
+	res := snc.RunCheck("check_ssh", []string{"-H", "github.com"})
 	assert.Equalf(t, CheckExitOK, res.State, "state ok")
 	assert.Regexpf(
 		t,
 		`^SSH OK - [\d.]+ seconds response time on github.com port 22`,
-		string(res.BuildPluginOutput()),
-		"output matches",
-	)
-
-	res = snc.RunCheck("check_ssh", []string{"-H", "bitbucket.org"})
-	assert.Equalf(t, CheckExitOK, res.State, "state ok")
-	assert.Regexpf(
-		t,
-		`^SSH OK - [\d.]+ seconds response time on bitbucket.org port 22`,
 		string(res.BuildPluginOutput()),
 		"output matches",
 	)

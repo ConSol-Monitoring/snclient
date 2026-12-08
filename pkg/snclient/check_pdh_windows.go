@@ -147,7 +147,8 @@ func (c *CheckPDH) collectValuesForAllCounters(ctx context.Context, hQuery pdh.P
 			entry["value"] = fmt.Sprintf("%d", fmtValue.Value)
 			check.result.Metrics = append(check.result.Metrics,
 				&CheckMetric{
-					Name:          name + "_value",
+					Name:          name,
+					Suffix:        "_value",
 					ThresholdName: "value",
 					Value:         fmtValue.Value,
 					Warning:       check.warnThreshold,

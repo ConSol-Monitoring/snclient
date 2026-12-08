@@ -86,8 +86,8 @@ func (cr *CheckResult) ApplyPerfConfig(perfCfg []PerfConfig) error {
 		found := false
 		for i := range perfCfg {
 			perf := perfCfg[i]
-			if perf.Match(metric.Name) {
-				log.Tracef("perfdata '%s' matched perf-config: %s", metric.Name, perf.Raw)
+			if perf.Match(metric.Key()) {
+				log.Tracef("perfdata '%s' matched perf-config: %s", metric.Key(), perf.Raw)
 				found = true
 				if perf.Ignore {
 					break
@@ -122,13 +122,14 @@ func (cr *CheckResult) ApplyPerfSyntax(perfSyntax string, timezone *time.Locatio
 	for i := range cr.Metrics {
 		metric := cr.Metrics[i]
 		macros := map[string]string{
-			"key": metric.Name,
+			"key": metric.Key(),
 		}
 		// save original name, so thresholds can be added properly later
 		if metric.ThresholdName == "" {
-			metric.ThresholdName = metric.Name
+			metric.ThresholdName = metric.Key()
 		}
 		metric.Name = ReplaceMacros(perfSyntax, timezone, macros)
+		metric.Prefix, metric.Suffix = "", ""
 	}
 }
 
@@ -193,7 +194,7 @@ func (cr *CheckResult) SynthesizePerfConfigMetrics(perfCfg []PerfConfig) {
 			// if a metric with this name already exists, skip
 			exists := false
 			for _, m := range cr.Metrics {
-				if m.Name == name {
+				if m.Key() == name {
 					exists = true
 				}
 			}

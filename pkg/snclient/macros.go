@@ -344,6 +344,9 @@ func replaceMacroOperators(value string, flags []string, timezone *time.Location
 		// h -> human readable number
 		case "h":
 			value = humanize.NumF(convert.Int64(value), 2)
+		// hi -> human readable binary bytes (1024 based)
+		case "hi":
+			value = humanize.IBytesF(uint64(max(convert.Int64(value), 0)), 2)
 		// date -> unix timestamp to date with local timezone
 		case "date":
 			value = time.Unix(convert.Int64(value), 0).In(timezone).Format("2006-01-02 15:04:05 MST")
@@ -373,6 +376,15 @@ func replaceMacroOpString(value, flag string) string {
 	flag, _ = utils.TrimQuotes(flag)
 
 	switch {
+	// fixed unit: "h GB" or "hi GiB"
+	case strings.HasPrefix(flag, "h ") || strings.HasPrefix(flag, "hi "):
+		unit := strings.TrimSpace(strings.SplitN(flag, " ", 2)[1])
+		if !humanize.IsByteUnit(unit) {
+			log.Warnf("unsupported byte unit used: %s", unit)
+
+			return value
+		}
+		value = fmt.Sprintf("%.2f %s", humanize.BytesUnitF(uint64(max(convert.Int64(value), 0)), unit, 2), unit)
 	// number format fmt=...
 	case strings.HasPrefix(flag, "fmt="):
 		format := strings.TrimPrefix(flag, "fmt=")

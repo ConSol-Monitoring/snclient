@@ -1,5 +1,17 @@
 This file documents the revision history for the SNClient agent.
 
+next:
+         - windows exporter: update to 0.32.2
+         - macros: add :hi suffix for binary human readable bytes
+         - macros: allow fixed unit for :h and :hi, ex.: $(size:h GiB)
+         - check_logfile: match case-insensitive on Windows
+         - check_logfile: prevent allowed pattern bypass by dot-dot paths
+         - check_http: add opt-in TLS certificate verification
+         - exporter_exporter: fix panic when using default module
+         - config: redact HTTP include passwords from logs and errors
+         - check_connections: add lport and rport filter
+         - check_connections: fix counting of listen, closing and new_syn_recv on Linux
+
 1.02     Tue Nov 24 14:10:48 CET 2026
          - update golang build chain to 1.27.4
          - update node exporter to 1.13.1

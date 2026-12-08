@@ -161,7 +161,8 @@ func (l *CheckNetwork) Check(ctx context.Context, snc *Agent, check *CheckData, 
 
 		check.result.Metrics = append(check.result.Metrics, &CheckMetric{
 			ThresholdName: iface.Name,
-			Name:          fmt.Sprintf("%s_traffic_in", iface.Name),
+			Name:          iface.Name,
+			Suffix:        "_traffic_in",
 			Value:         totalReceived,
 			Unit:          "c",
 			Warning:       check.warnThreshold,
@@ -169,7 +170,8 @@ func (l *CheckNetwork) Check(ctx context.Context, snc *Agent, check *CheckData, 
 		})
 		check.result.Metrics = append(check.result.Metrics, &CheckMetric{
 			ThresholdName: iface.Name,
-			Name:          fmt.Sprintf("%s_traffic_out", iface.Name),
+			Name:          iface.Name,
+			Suffix:        "_traffic_out",
 			Value:         totalSent,
 			Unit:          "c",
 			Warning:       check.warnThreshold,
