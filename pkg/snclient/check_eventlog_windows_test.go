@@ -39,6 +39,54 @@ func TestCheckEventlog(t *testing.T) {
 	)
 }
 
+func TestCheckEventlogAccess(t *testing.T) {
+	snc := StartTestAgent(t, `
+[/settings/check/eventlog]
+log access = allowed
+allowed logs = Application
+allowed logs += System
+`)
+	defer StopTestAgent(t, snc)
+
+	res := snc.RunCheck("check_eventlog", []string{"file=System", "filter=id < 0", "scan-range=-1h"})
+	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+	assert.Regexpf(t, `^OK - No entries found`, string(res.BuildPluginOutput()), "output matches")
+
+	res = snc.RunCheck("check_eventlog", []string{"file=Security", "filter=id < 0", "scan-range=-1h"})
+	assert.Equalf(t, CheckExitUnknown, res.State, "state UNKNOWN")
+	assert.Contains(t, string(res.BuildPluginOutput()), "not allowed")
+
+	res = snc.RunCheck("check_eventlog", []string{"filter=id < 0", "scan-range=-1h"})
+	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+
+	res = snc.RunCheck("check_eventlog", []string{"file=all", "filter=id < 0", "scan-range=-1h"})
+	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+}
+
+func TestCheckEventlogAccessWildcard(t *testing.T) {
+	snc := StartTestAgent(t, `
+[/settings/check/eventlog]
+log access = allowed
+allowed logs = Microsoft-Windows-Fault-Tolerant-Heap*
+`)
+	defer StopTestAgent(t, snc)
+
+	res := snc.RunCheck("check_eventlog", []string{
+		"file=Microsoft-Windows-Fault-Tolerant-Heap/Operational",
+		"filter=id < 0",
+		"scan-range=-1h",
+	})
+	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+}
+
+func TestEventlogAccessPolicySubchannel(t *testing.T) {
+	policy := &eventLogAccessPolicy{
+		rules: []eventLogAccessRule{{channel: "Microsoft-Windows-Fault-Tolerant-Heap"}},
+	}
+	assert.True(t, policy.allows("Microsoft-Windows-Fault-Tolerant-Heap/Operational"))
+	assert.False(t, policy.allows("Microsoft-Windows-Fault-Tolerant-HeapOther/Operational"))
+}
+
 func TestCheckEventlogUnknownChannel(t *testing.T) {
 	snc := Agent{}
 	res := snc.RunCheck("check_eventlog", []string{"file=snclient-no-such-channel"})

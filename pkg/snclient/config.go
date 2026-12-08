@@ -641,6 +641,10 @@ func (config *Config) SectionsByPrefix(prefix string) map[string]*ConfigSection 
 
 func (config *Config) getCombine(section, key string) (combine, trim string) {
 	switch section {
+	case "/settings/check/eventlog":
+		if key == "allowed logs" {
+			return " , ", ", "
+		}
 	case "/settings/check/logfile":
 		if key == "allowed pattern" {
 			return " , ", ", "

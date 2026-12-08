@@ -27,18 +27,22 @@ func (l *CheckEventlog) Build() *CheckData {
 		description: `Checks Windows event log entries.
 
 This check reads all installed event log channels with the Windows Event Log API
-(wevtapi.dll). Use file or log to read selected channels only.
+(wevtapi.dll). Without file or log, it reads Application and System. Use file=all
+to read every channel.
 
 The check reads events newer than scan-range and applies the filter afterwards.
-Channel errors are skipped while all channels are read. If no single channel can
-be read, the check returns an error.`,
+Errors from explicitly requested channels are returned. Automatically selected
+channels are read best effort; if none can be read, the check returns an error.
+
+The log access setting in the [/settings/check/eventlog] section can restrict
+which channels the check may read.`,
 		implemented: Windows,
 		result: &CheckResult{
 			State: CheckExitOK,
 		},
 		hasInventory: NoCallInventory,
 		args: map[string]CheckArgument{
-			"file":             {value: &l.files, description: "Event log channel to read. Repeat this option to check multiple channels."},
+			"file":             {value: &l.files, description: "Event log channel to read. Use 'all' to read every channel. Repeat this option to check multiple channels."},
 			"log":              {value: &l.files, description: "Alias for file"},
 			"timezone":         {description: "Set the timezone for time metrics (default is local time)"},
 			"scan-range":       {value: &l.scanRange, description: "Time range to search for messages (default is 24h)"},

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -20,20 +21,15 @@ import (
 )
 
 //nolint:funlen // the check setup and the event loop are easier to read together
-func (l *CheckEventlog) Check(ctx context.Context, _ *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
+func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
 	eventCodes, err := l.parseEventCodes()
 	if err != nil {
 		return nil, err
 	}
 
-	files := l.files
-	explicitChannels := len(files) > 0
-	if !explicitChannels {
-		channels, err2 := getEventLogChannels(ctx)
-		if err2 != nil {
-			return nil, fmt.Errorf("failed to enumerate event log channels: %w", err2)
-		}
-		files = channels
+	files, explicitChannels, err := resolveEventLogFiles(ctx, snc, l.files)
+	if err != nil {
+		return nil, err
 	}
 
 	lookBack, err := utils.ExpandDuration(l.scanRange)
@@ -154,6 +150,137 @@ func filterNeedsMessage(filter ConditionList) bool {
 	}
 
 	return slices.Contains(keywords, "message")
+}
+
+const (
+	eventLogAccessAll     = "all"
+	eventLogAccessAllowed = "allowed"
+)
+
+type eventLogAccessRule struct {
+	channel string
+	pattern *regexp.Regexp
+}
+
+type eventLogAccessPolicy struct {
+	allowAll bool
+	rules    []eventLogAccessRule
+}
+
+func newEventLogAccessPolicy(snc *Agent) (*eventLogAccessPolicy, error) {
+	if snc == nil || snc.config == nil {
+		return &eventLogAccessPolicy{allowAll: true}, nil
+	}
+
+	section := snc.config.Section("/settings/check/eventlog")
+	access, _ := section.GetString("log access")
+	switch strings.ToLower(strings.TrimSpace(access)) {
+	case "", eventLogAccessAll:
+		return &eventLogAccessPolicy{allowAll: true}, nil
+	case eventLogAccessAllowed:
+	default:
+		return nil, fmt.Errorf("invalid log access setting %q: must be %q or %q",
+			access, eventLogAccessAll, eventLogAccessAllowed)
+	}
+
+	patterns, _ := section.GetStringList("allowed logs")
+	rules := make([]eventLogAccessRule, 0, len(patterns))
+	for _, pattern := range patterns {
+		pattern = strings.TrimSuffix(strings.TrimSpace(pattern), "/")
+		if pattern == "" {
+			continue
+		}
+		if !strings.ContainsAny(pattern, "*?") {
+			rules = append(rules, eventLogAccessRule{channel: pattern})
+
+			continue
+		}
+
+		expr := regexp.QuoteMeta(pattern)
+		expr = strings.ReplaceAll(expr, `\*`, `.*`)
+		expr = strings.ReplaceAll(expr, `\?`, `.`)
+		re, err := regexp.Compile(`(?i)^` + expr + `$`)
+		if err != nil {
+			return nil, fmt.Errorf("invalid allowed logs pattern %q: %w", pattern, err)
+		}
+		rules = append(rules, eventLogAccessRule{pattern: re})
+	}
+
+	return &eventLogAccessPolicy{rules: rules}, nil
+}
+
+func (p *eventLogAccessPolicy) allows(channel string) bool {
+	if p.allowAll {
+		return true
+	}
+
+	lowerChannel := strings.ToLower(channel)
+	for _, rule := range p.rules {
+		if rule.pattern != nil {
+			if rule.pattern.MatchString(channel) {
+				return true
+			}
+
+			continue
+		}
+		lowerRule := strings.ToLower(rule.channel)
+		if lowerChannel == lowerRule || strings.HasPrefix(lowerChannel, lowerRule+"/") {
+			return true
+		}
+	}
+
+	return false
+}
+
+func resolveEventLogFiles(ctx context.Context, snc *Agent, requested []string) (files []string, explicit bool, err error) {
+	access, err := newEventLogAccessPolicy(snc)
+	if err != nil {
+		return nil, false, err
+	}
+
+	files = requested
+	explicit = len(files) > 0
+	switch {
+	case len(files) == 0:
+		files = []string{"Application", "System"}
+	case len(files) == 1 && strings.EqualFold(files[0], "all"):
+		channels, err := getEventLogChannels(ctx)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to enumerate event log channels: %w", err)
+		}
+		files = channels
+		explicit = false
+	}
+
+	if access.allowAll {
+		return files, explicit, nil
+	}
+
+	return applyEventLogAccess(files, explicit, access)
+}
+
+func applyEventLogAccess(files []string, explicit bool, access *eventLogAccessPolicy) (allowedFiles []string, allowedExplicit bool, err error) {
+	if explicit {
+		for _, file := range files {
+			if !access.allows(file) {
+				return nil, false, fmt.Errorf("event log channel %q is not allowed by /settings/check/eventlog", file)
+			}
+		}
+
+		return files, true, nil
+	}
+
+	allowedFiles = make([]string, 0, len(files))
+	for _, file := range files {
+		if access.allows(file) {
+			allowedFiles = append(allowedFiles, file)
+		}
+	}
+	if len(allowedFiles) == 0 {
+		return nil, false, fmt.Errorf("no event log channel is allowed by /settings/check/eventlog")
+	}
+
+	return allowedFiles, false, nil
 }
 
 // CheckEventlogMaxEventCode is the highest value of the 16 bit EventID.
