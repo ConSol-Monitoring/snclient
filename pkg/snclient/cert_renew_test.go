@@ -59,11 +59,23 @@ func TestValidateConfigTypes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, warnings, "/settings/OpAMP: unknown key future key")
 
-	// bool key with a non-bool value is an error
+	// bool key with a non-bool value is an error (set via defaults has no
+	// file location, so the message carries only section and key)
 	conf.Section("/modules").Set("OpAMPClient", "maybe")
 	_, err = validateConfigTypes(conf)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "OpAMPClient")
+	assert.Contains(t, err.Error(), "/modules: OpAMPClient: not a bool")
+
+	// a value set from a file reports the file and line
+	file := filepath.Join(t.TempDir(), "snclient.ini")
+	require.NoError(t, writeFile(file, []byte("[/modules]\nUpdates = maybe\n")))
+	fileConf := NewConfig(false)
+	require.NoError(t, fileConf.ParseINIFile(file, nil))
+	_, err = validateConfigTypes(fileConf)
+	require.Error(t, err)
+	// the value is on line 2 (the section header is line 1)
+	assert.Contains(t, err.Error(), "Updates: not a bool")
+	assert.Contains(t, err.Error(), ":2: /modules")
 
 	// duration key with a non-duration value is an error
 	conf.Section("/modules").Set("OpAMPClient", "enabled")

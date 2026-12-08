@@ -403,6 +403,13 @@ func (config *Config) ParseINI(configData, iniPath string, snc *Agent) error {
 		if setErr != nil {
 			parseErrors = append(parseErrors, fmt.Errorf("config error in %s:%d: %s", iniPath, lineNr, setErr.Error()))
 		}
+		// remember where this key came from, for typed validation errors.
+		// strip a trailing '+' (append syntax) like SetRaw does.
+		if key, ok := strings.CutSuffix(val[0], "+"); ok {
+			currentSection.recordSource(strings.TrimSpace(key), iniPath, lineNr)
+		} else {
+			currentSection.recordSource(val[0], iniPath, lineNr)
+		}
 
 		if len(currentComments) > 0 {
 			currentSection.comments[val[0]] = currentComments
@@ -875,14 +882,21 @@ func (config *Config) ApplyMergeDefaultsKey(key string, initConf map[string]Conf
 	}
 }
 
+// configKeySource is the file and line a config key was set in.
+type configKeySource struct {
+	file string
+	line int
+}
+
 // ConfigSection contains a single config section.
 type ConfigSection struct {
-	cfg      *Config             // reference to parent config collection
-	name     string              // section name
-	data     ConfigData          // actual config data
-	raw      map[string][]string // raw config data (including quotes and such)
-	keys     []string            // keys from config data
-	comments map[string][]string // comments sorted by config keys
+	cfg      *Config                    // reference to parent config collection
+	name     string                     // section name
+	data     ConfigData                 // actual config data
+	raw      map[string][]string        // raw config data (including quotes and such)
+	keys     []string                   // keys from config data
+	comments map[string][]string        // comments sorted by config keys
+	sources  map[string]configKeySource // file:line of file-set keys
 }
 
 // NewConfigSection creates a new ConfigSection.
@@ -894,6 +908,7 @@ func NewConfigSection(cfg *Config, name string) *ConfigSection {
 		raw:      make(map[string][]string, 0),
 		keys:     make([]string, 0),
 		comments: make(map[string][]string, 0),
+		sources:  make(map[string]configKeySource, 0),
 	}
 
 	return section
@@ -988,6 +1003,23 @@ func (cs *ConfigSection) SetRaw(key, value string) error {
 	cs.raw[key] = newRawValue
 
 	return envErr
+}
+
+// recordSource remembers the file and line a key was set in. It is only
+// called for values read from a file, so keys without a source are defaults.
+func (cs *ConfigSection) recordSource(key, file string, line int) {
+	if cs.sources == nil {
+		cs.sources = make(map[string]configKeySource, 0)
+	}
+	cs.sources[key] = configKeySource{file: file, line: line}
+}
+
+// Source returns the file and line a key was set in, and whether it was.
+// Keys set by defaults have no source.
+func (cs *ConfigSection) Source(key string) (file string, line int, ok bool) {
+	src, ok := cs.sources[key]
+
+	return src.file, src.line, ok
 }
 
 // Set sets a single key/value pair. Existing keys will be overwritten.
@@ -1098,9 +1130,11 @@ func (cs *ConfigSection) Clone() *ConfigSection {
 		clone.data[k] = v
 		clone.raw[k] = cs.raw[k]
 	}
-	clone.keys = append(clone.keys, clone.keys...)
+	clone.keys = append(clone.keys, cs.keys...)
 	clone.cfg = cs.cfg
 	clone.name = cs.name
+
+	maps.Copy(clone.sources, cs.sources)
 
 	return clone
 }

@@ -152,28 +152,39 @@ func staticType(section, key string) (ConfigType, bool) {
 // validateConfigTypes checks every value that has a declared type in the
 // nested defaults. A typed value that fails its type check is an error. An
 // unknown key in a known section is a warning. Unknown sections are allowed
-// (forward compatibility).
+// (forward compatibility). Values set by defaults carry no file and line.
 func validateConfigTypes(conf *Config) (warnings []string, err error) {
 	for _, name := range conf.SectionNames() {
 		section := conf.sections[name]
 		known := knownSection(name)
 		for _, key := range section.keys {
+			prefix := section.sourcePrefix(key)
 			typ, typed := defaultType(name, key)
 			if !typed {
 				if known {
-					warnings = append(warnings, fmt.Sprintf("%s: unknown key %s", name, key))
+					warnings = append(warnings, fmt.Sprintf("%s%s: unknown key %s", prefix, name, key))
 				}
 
 				continue
 			}
 			// validate the macro-resolved value, the same one the getters read
 			if val, ok := section.GetString(key); ok {
-				if err = checkValue(typ, val); err != nil {
-					return warnings, fmt.Errorf("%s: %s: %s", name, key, err.Error())
+				if verr := checkValue(typ, val); verr != nil {
+					return warnings, fmt.Errorf("%s%s: %s: %w", prefix, name, key, verr)
 				}
 			}
 		}
 	}
 
 	return warnings, nil
+}
+
+// sourcePrefix returns a "file:line: " prefix for a key set from a config
+// file. Keys set by defaults have no location and get an empty prefix.
+func (cs *ConfigSection) sourcePrefix(key string) string {
+	if file, line, ok := cs.Source(key); ok {
+		return fmt.Sprintf("%s:%d: ", file, line)
+	}
+
+	return ""
 }
