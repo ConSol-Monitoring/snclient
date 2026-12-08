@@ -381,17 +381,25 @@ func (o *OpAMPHandler) tlsConfig() (*tls.Config, error) {
 
 // opampLogger is the SDK logger. In quiet mode (the auto websocket probe)
 // errors are expected, so they log at debug instead of warn.
-type opampLogger struct{ quiet bool }
+type opampLogger struct {
+	quiet    bool
+	identity string // stored identity file, used in the 401 hint
+}
 
 func (l opampLogger) Debugf(_ context.Context, format string, v ...any) {
 	log.Tracef("[opamp] "+format, v...)
 }
 
 func (l opampLogger) Errorf(_ context.Context, format string, v ...any) {
+	msg := fmt.Sprintf(format, v...)
 	if l.quiet {
-		log.Debugf("[opamp] "+format, v...)
+		log.Debugf("[opamp] %s", msg)
 	} else {
-		log.Warnf("[opamp] "+format, v...)
+		log.Warnf("[opamp] %s", msg)
+	}
+	// a 401 is silent on the server side, so explain what to check
+	if strings.Contains(msg, "401") {
+		log.Warnf("[opamp] the server rejected the credentials. Check the registration token in /settings/OpAMP, or delete the stored identity %s if the server registration was rotated", l.identity)
 	}
 }
 
@@ -450,14 +458,15 @@ func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, us
 	}
 	// auto mode probes websocket first, so a failure is expected and quiet.
 	quiet := useWS && autoFallback
+	logger := opampLogger{quiet: quiet, identity: filepath.Join(o.stateDir, "agent.json")}
 	var opampClient client.OpAMPClient
 	if useWS {
 		settings.OpAMPServerURL = "wss" + strings.TrimPrefix(serverURL, "https")
-		opampClient = client.NewWebSocket(opampLogger{quiet: quiet})
+		opampClient = client.NewWebSocket(logger)
 	} else {
 		settings.OpAMPServerURL = serverURL
 		settings.Client = o.httpClient()
-		opampClient = client.NewHTTP(opampLogger{quiet: quiet})
+		opampClient = client.NewHTTP(logger)
 	}
 	caps := opampCapabilities
 	if err = errors.Join(opampClient.SetCapabilities(&caps), opampClient.SetAgentDescription(o.description(ident)), opampClient.SetHealth(o.health(true, ""))); err != nil {
