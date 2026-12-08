@@ -130,6 +130,40 @@ func x509utilParseCert(t *testing.T, der []byte) *x509.Certificate {
 	return cert
 }
 
+func TestHostIPs(t *testing.T) {
+	ips := hostIPs()
+	// sorted and deduplicated, no loopback
+	for i := 1; i < len(ips); i++ {
+		assert.LessOrEqual(t, ips[i-1], ips[i], "sorted")
+		assert.NotEqual(t, ips[i], ips[i-1], "deduplicated")
+	}
+	for _, ip := range ips {
+		assert.NotEqual(t, "127.0.0.1", ip, "no loopback")
+		assert.NotEqual(t, "::1", ip, "no loopback")
+	}
+}
+
+func TestWebAdminURL(t *testing.T) {
+	oldHost := GlobalMacros["hostname"]
+	GlobalMacros["hostname"] = "agent.example"
+	defer func() { GlobalMacros["hostname"] = oldHost }()
+
+	// enabled admin listener with ssl
+	conf := NewConfig(false)
+	conf.Section("/modules").Set("WEBAdminServer", "enabled")
+	conf.Section("/settings/WEBAdmin/server").Set("port", "8443")
+	conf.Section("/settings/WEBAdmin/server").Set("use ssl", "enabled")
+	assert.Equal(t, "https://agent.example:8443/api/v1", (&OpAMPHandler{conf: conf}).webAdminURL())
+
+	// http when ssl is off
+	conf.Section("/settings/WEBAdmin/server").Set("use ssl", "disabled")
+	assert.Equal(t, "http://agent.example:8443/api/v1", (&OpAMPHandler{conf: conf}).webAdminURL())
+
+	// disabled listener yields no url
+	conf.Section("/modules").Set("WEBAdminServer", "disabled")
+	assert.Empty(t, (&OpAMPHandler{conf: conf}).webAdminURL())
+}
+
 func TestCertRenewalDue(t *testing.T) {
 	assert.True(t, certRenewalDue(writeTestCert(t, t.TempDir(), time.Now().Add(-2*time.Hour), time.Now().Add(2*time.Hour))),
 		"half used is due")

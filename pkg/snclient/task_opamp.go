@@ -15,12 +15,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,6 +32,7 @@ import (
 	"github.com/open-telemetry/opamp-go/client/types"
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/shirou/gopsutil/v4/host"
+	gopsutilnet "github.com/shirou/gopsutil/v4/net"
 )
 
 const (
@@ -297,7 +300,8 @@ func (o *OpAMPHandler) register(ctx context.Context, regURL string) (*opampIdent
 	}
 	body, err := json.Marshal(map[string]string{
 		"csr": csr, "host_name": hostName, "agent": "snclient", "version": o.snc.Version(),
-		"os": runtime.GOOS, "arch": runtime.GOARCH,
+		"os": runtime.GOOS, "arch": runtime.GOARCH, "web_admin_url": o.webAdminURL(),
+		"ip_addresses": strings.Join(hostIPs(), ","),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encoding registration failed: %s", err.Error())
@@ -547,11 +551,71 @@ func kv(key, val string) *protobufs.KeyValue {
 	return &protobufs.KeyValue{Key: key, Value: &protobufs.AnyValue{Value: &protobufs.AnyValue_StringValue{StringValue: val}}}
 }
 
+// hostIPs returns the IP addresses of all network interfaces, sorted and
+// deduplicated. The loopback address is excluded. It is used to tell the
+// server where the agent can be reached.
+func hostIPs() []string {
+	ips := []string{}
+	ifaces, err := gopsutilnet.Interfaces()
+	if err != nil {
+		return ips
+	}
+	for _, iface := range ifaces {
+		for _, addr := range iface.Addrs {
+			ip, _, err := net.ParseCIDR(addr.Addr)
+			if err != nil || ip.IsLoopback() {
+				continue
+			}
+			if !slices.Contains(ips, ip.String()) {
+				ips = append(ips, ip.String())
+			}
+		}
+	}
+	slices.Sort(ips)
+
+	return ips
+}
+
+// webAdminURL returns the URL of the admin API the server can use to fetch
+// inventory and logs on demand. It is empty if the admin listener is
+// disabled, so the server never gets a dead endpoint.
+func (o *OpAMPHandler) webAdminURL() string {
+	for _, module := range AvailableListeners {
+		if module.ModuleKey != "WEBAdminServer" {
+			continue
+		}
+		enabled, _ := module.IsEnabled(o.conf)
+		if !enabled {
+			return ""
+		}
+		sec := o.conf.Section(module.ConfigKey)
+		port, _ := sec.GetString("port")
+		if port == "" {
+			return ""
+		}
+
+		scheme := "http"
+		if ssl, _ := sec.GetBool("use ssl"); ssl {
+			scheme = "https"
+		}
+
+		return fmt.Sprintf("%s://%s:%s/api/v1", scheme, GlobalMacros["hostname"], port)
+	}
+
+	return ""
+}
+
 func (o *OpAMPHandler) description(ident *opampIdentity) *protobufs.AgentDescription {
 	hostName := GlobalMacros["hostname"]
 	nonIdent := []*protobufs.KeyValue{
 		kv("os", runtime.GOOS), kv("arch", runtime.GOARCH),
 		kv("config_date", o.runSet.configDate.Format(time.RFC3339)),
+	}
+	if webAdmin := o.webAdminURL(); webAdmin != "" {
+		nonIdent = append(nonIdent, kv("host.admin_url", webAdmin))
+	}
+	for _, ip := range hostIPs() {
+		nonIdent = append(nonIdent, kv("host.ip", ip))
 	}
 	if u, err := user.Current(); err == nil {
 		nonIdent = append(nonIdent, kv("local_user", u.Username))
