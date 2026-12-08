@@ -4,7 +4,12 @@ import (
 	"fmt"
 )
 
-var moduleConfigDefaults map[string]ConfigInit
+var (
+	moduleConfigDefaults map[string]ConfigInit
+	// moduleSwitchKeys holds "configKey:moduleKey" for keys read via GetBool
+	// in IsEnabled, so a bad per-section switch value fails at load time.
+	moduleSwitchKeys = map[string]bool{}
+)
 
 // Module is a generic module interface to abstract optional agent functionality
 type Module interface {
@@ -122,6 +127,7 @@ func RegisterModule(list *[]*LoadableModule, moduleKey, confKey string, creator 
 		log.Panicf("module section %s registered twice", confKey)
 	}
 	moduleConfigDefaults[confKey] = confInit
+	moduleSwitchKeys[confKey+":"+moduleKey] = true
 
 	return &module
 }
@@ -131,42 +137,28 @@ func (lm *LoadableModule) Name() string {
 	return lm.ModuleKey
 }
 
-// IsEnabled checks if this module is enabled in the config
-func (lm *LoadableModule) IsEnabled(conf *Config) (enabled, ok bool, err error) {
+// IsEnabled checks if this module is enabled in the config. ok is true
+// unless the module is disabled by default in /modules.
+func (lm *LoadableModule) IsEnabled(conf *Config) (enabled, ok bool) {
 	// enabled/disabled directly from the section configuration using the same config attribute
 	sectionConf := conf.Section(lm.ConfigKey)
-	enabled, ok, err = sectionConf.GetBool(lm.ModuleKey)
-	if err != nil {
-		return false, true, fmt.Errorf("error in %s %s configuration: %s", lm.Name(), lm.ConfigKey, err.Error())
-	}
-
+	enabled, ok = sectionConf.GetBool(lm.ModuleKey)
 	if ok {
-		return enabled, ok, nil
+		return enabled, true
 	}
 
 	// search sub section as well, ex.: from /settings/ManagedExporter/example
 	subSections := conf.SectionsByPrefix(lm.ConfigKey + "/")
 	for _, subSection := range subSections {
-		enabled, ok, err = subSection.GetBool(lm.ModuleKey)
-		if err != nil {
-			return false, true, fmt.Errorf("error in %s %s configuration: %s", lm.Name(), lm.ConfigKey, err.Error())
-		}
+		enabled, ok = subSection.GetBool(lm.ModuleKey)
 		if ok {
-			return enabled, ok, nil
+			return enabled, true
 		}
 	}
 
-	modulesConf := conf.Section("/modules")
-	enabled, ok, err = modulesConf.GetBool(lm.ModuleKey)
-	if err != nil {
-		return false, false, fmt.Errorf("error in %s /modules configuration: %s", lm.Name(), err.Error())
-	}
-	// enabled from the global /modules section
-	if enabled {
-		return enabled, ok, nil
-	}
+	enabled, _ = conf.Section("/modules").GetBool(lm.ModuleKey)
 
-	return enabled, ok, nil
+	return enabled, true
 }
 
 // Init creates the actual TaskHandler for this task

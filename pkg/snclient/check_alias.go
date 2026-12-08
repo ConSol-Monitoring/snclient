@@ -46,7 +46,7 @@ func (a *CheckAlias) Check(ctx context.Context, snc *Agent, check *CheckData, _ 
 	}
 	statusResult, _ := snc.runCheck(ctx, a.command, cmdArgs, check.timeout, nil, true, true)
 
-	statusResult.ParsePerformanceDataFromOutputCond(a.command, a.config)
+	statusResult.ParsePerformanceDataFromOutputCond(a.config)
 
 	return statusResult, nil
 }

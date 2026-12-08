@@ -120,7 +120,7 @@ Dm-0 is the encrypted volume's name. The name could also be nvme0n1 or sdb.
 }
 
 func (l *CheckDriveIO) Check(ctx context.Context, snc *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
-	enabled, _, _ := snc.config.Section("/modules").GetBool("CheckDriveIO")
+	enabled, _ := snc.config.Section("/modules").GetBool("CheckDriveIO")
 	if !enabled {
 		return nil, fmt.Errorf("module CheckDriveIO is not enabled in /modules section")
 	}

@@ -33,14 +33,14 @@ func init() {
 		"/settings/ExporterExporter/server",
 		NewHandlerExporterExporter,
 		ConfigInit{
-			ConfigData{
-				"port":                "${/settings/WEB/server/port}",
-				"use ssl":             "${/settings/WEB/server/use ssl}",
-				"url prefix":          "/",
-				"modules dir":         "${shared-path}/exporter_modules",
-				"modules dir watcher": "false",
-				"default module":      "",
-				"allowed methods":     "",
+			TypedConfigData{
+				"port":                strDef("${/settings/WEB/server/port}"),
+				"use ssl":             boolDef("${/settings/WEB/server/use ssl}"),
+				"url prefix":          strDef("/"),
+				"modules dir":         strDef("${shared-path}/exporter_modules"),
+				"modules dir watcher": boolDef("false"),
+				"default module":      strDef(""),
+				"allowed methods":     strDef(""),
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,
@@ -149,9 +149,7 @@ func (l *HandlerExporterExporter) Init(snc *Agent, conf *ConfigSection, _ *Confi
 	moduleDir, _ := conf.GetString("modules dir")
 	l.moduleDir = moduleDir
 
-	moduleDirWatcherEnabled, enableModuleDirWatcherPresent, err := conf.GetBool("modules dir watcher")
-	l.moduleDirWatcherEnabled = false
-	if enableModuleDirWatcherPresent && err == nil {
+	if moduleDirWatcherEnabled, present := conf.GetBool("modules dir watcher"); present {
 		l.moduleDirWatcherEnabled = moduleDirWatcherEnabled
 	}
 

@@ -2,148 +2,166 @@ package snclient
 
 import (
 	"fmt"
+	"path"
 	"regexp"
+	"strconv"
 
 	"github.com/consol-monitoring/snclient/pkg/convert"
+	"github.com/consol-monitoring/snclient/pkg/humanize"
 	"github.com/consol-monitoring/snclient/pkg/utils"
 )
 
+// ConfigType is the declared type of a config key.
 type ConfigType int
 
 const (
 	TypeString ConfigType = iota
 	TypeBool
+	TypeInt
 	TypeDuration
+	TypeBytes
+	TypeRegexp
 )
 
-type KeySchema struct {
-	Type ConfigType
+// TypedKey is a default value with its declared type.
+type TypedKey struct {
+	Value string
+	Type  ConfigType
 }
 
-type ConfigSchema struct {
-	Sections map[string]map[string]KeySchema
+// TypedConfigData is a nested default config whose entries carry their type.
+type TypedConfigData map[string]TypedKey
+
+func (d TypedConfigData) Merge(other TypedConfigData) {
+	for key, val := range other {
+		if _, ok := d[key]; !ok {
+			d[key] = val
+		}
+	}
 }
 
-var (
-	// "0" and "1" stay plain numbers: existing configs use them as bools
-	// but also as counts, so they must never be rejected.
-	rePlainNum = regexp.MustCompile(`^[01]$`)
-	reDuration = regexp.MustCompile(`^[-+]?\d*\.?\d+(ms|s|m|h|d|w|y)$`)
-)
-
-// inferKeySchema derives the type of a key from its default value. Bools are
-// read with GetBool, durations with GetDuration. Plain numbers are ambiguous
-// (seconds, counts or 0/1 bools) and stay type-less, so a value can never be
-// rejected for them.
-func inferKeySchema(val string) KeySchema {
-	if !rePlainNum.MatchString(val) {
-		if _, err := convert.BoolE(val); err == nil {
-			return KeySchema{Type: TypeBool}
-		}
-	}
-	if reDuration.MatchString(val) {
-		return KeySchema{Type: TypeDuration}
+// data returns the plain string values.
+func (d TypedConfigData) data() ConfigData {
+	out := make(ConfigData, len(d))
+	for key, val := range d {
+		out[key] = val.Value
 	}
 
-	return KeySchema{}
+	return out
 }
 
-// newConfigSchema builds the schema from the known defaults. Defaults merge
-// into /settings/default, so keys inherited by every section are only
-// registered there.
-func newConfigSchema() ConfigSchema {
-	schema := ConfigSchema{Sections: map[string]map[string]KeySchema{}}
-	for section, defaults := range DefaultConfig {
-		schema.Sections[section] = make(map[string]KeySchema, len(defaults))
-		for key, val := range defaults {
-			schema.Sections[section][key] = inferKeySchema(val)
-		}
-	}
-	for section, initConf := range moduleConfigDefaults {
-		for _, data := range initConf {
-			sectionDefaults, ok := data.(ConfigData)
-			if !ok {
-				continue
-			}
-			keys, ok := schema.Sections[section]
-			if !ok {
-				keys = make(map[string]KeySchema, len(sectionDefaults))
-				schema.Sections[section] = keys
-			}
-			for key, val := range sectionDefaults {
-				keys[key] = inferKeySchema(val)
-			}
-		}
-	}
-	for _, mod := range AvailableTasks {
-		keys := schema.Sections[mod.ConfigKey]
-		if keys == nil {
-			keys = make(map[string]KeySchema)
-			schema.Sections[mod.ConfigKey] = keys
-		}
-		// the per-section module switch is read with GetBool
-		keys[mod.ModuleKey] = KeySchema{Type: TypeBool}
-	}
+func strDef(val string) TypedKey  { return TypedKey{val, TypeString} }
+func boolDef(val string) TypedKey { return TypedKey{val, TypeBool} }
+func intDef(val string) TypedKey  { return TypedKey{val, TypeInt} }
+func durDef(val string) TypedKey  { return TypedKey{val, TypeDuration} }
+func sizeDef(val string) TypedKey { return TypedKey{val, TypeBytes} }
+func reDef(val string) TypedKey   { return TypedKey{val, TypeRegexp} }
 
-	return schema
-}
-
-// checkValue checks one value against the schema of its key.
-func (ks KeySchema) checkValue(val string) error {
+// checkValue validates a raw value against its declared type.
+func checkValue(typ ConfigType, val string) error {
 	if val == "" {
 		return nil
 	}
-	switch ks.Type {
+	switch typ {
 	case TypeBool:
 		if _, err := convert.BoolE(val); err != nil {
 			return fmt.Errorf("not a bool")
+		}
+	case TypeInt:
+		if _, err := strconv.ParseInt(val, 10, 64); err != nil {
+			return fmt.Errorf("not an int")
 		}
 	case TypeDuration:
 		if _, err := utils.ExpandDuration(val); err != nil {
 			return fmt.Errorf("not a duration")
 		}
+	case TypeBytes:
+		if _, err := humanize.ParseBytes(val); err != nil {
+			return fmt.Errorf("not a size")
+		}
+	case TypeRegexp:
+		if _, err := regexp.Compile(val); err != nil {
+			return fmt.Errorf("not a regexp")
+		}
 	default:
+		// TypeString has no validation
 	}
 
 	return nil
 }
 
-// validateTypes runs the static type validation over the fully merged config.
-func (snc *Agent) validateTypes(conf *Config) {
-	_, err := newConfigSchema().CheckTypes(conf)
-	if err == nil {
-		return
+// defaultType resolves the declared type of a key in a section from the
+// nested typed defaults. It follows the same inheritance the values use:
+// the section's own defaults (including the dynamic sections registered by
+// modules), then the sibling default section, then the parent sections,
+// finally /settings/default. A key without a declared type is untyped.
+func defaultType(section, key string) (ConfigType, bool) {
+	if inits, ok := moduleConfigDefaults[section]; ok {
+		for _, entry := range inits {
+			switch def := entry.(type) {
+			case TypedConfigData:
+				if typed, found := def[key]; found {
+					return typed.Type, true
+				}
+			case string:
+				if typ, found := staticType(def, key); found {
+					return typ, true
+				}
+			}
+		}
 	}
-	// the schema is inferred from defaults shipped with this binary, so a
-	// value the admin wrote cannot break an existing setup: warn only
-	log.Warnf("config type check: %s", err.Error())
+	if moduleSwitchKeys[section+":"+key] {
+		return TypeBool, true
+	}
+
+	return staticType(section, key)
 }
 
-// CheckTypes validates every known key of the parsed config against the schema.
-// Unknown sections are allowed (forward compatibility). Unknown keys in known
-// sections are a warning. A known key with a value that fails its type check
-// is an error.
-func (schema ConfigSchema) CheckTypes(conf *Config) (warnings []string, err error) {
-	for _, name := range conf.SectionNames() {
-		keys, known := schema.Sections[name]
-		if !known {
+// staticType resolves a type from the static default config by walking the
+// section hierarchy like the value lookup does.
+func staticType(section, key string) (ConfigType, bool) {
+	for section != "" && section != "/" {
+		if keys, ok := DefaultConfig[section]; ok {
+			if typed, found := keys[key]; found {
+				return typed.Type, true
+			}
+		}
+		base := path.Base(section)
+		if base == "default" {
+			section = path.Dir(section)
+
 			continue
 		}
-		for _, key := range conf.sections[name].keys {
-			keySchema, knownKey := keys[key]
-			switch {
-			case !knownKey:
-				warnings = append(warnings, fmt.Sprintf("%s: unknown key %s", name, key))
-			default:
-				val, _ := conf.sections[name].data[key]
-				if err = keySchema.checkValue(val); err != nil {
-					err = fmt.Errorf("%s: %s: %s", name, key, err.Error())
+		folder := path.Dir(section)
+		if folder == "/" || folder == "." {
+			break
+		}
+		section = folder + "/default"
+	}
 
-					return warnings, err
+	return 0, false
+}
+
+// validateConfigTypes checks every value that has a declared type in the
+// nested defaults. Unknown sections and untyped keys are allowed
+// (forward compatibility). A typed value that fails its type check is an
+// error.
+func validateConfigTypes(conf *Config) error {
+	for _, name := range conf.SectionNames() {
+		section := conf.sections[name]
+		for _, key := range section.keys {
+			typ, typed := defaultType(name, key)
+			if !typed {
+				continue
+			}
+			// validate the macro-resolved value, the same one the getters read
+			if val, ok := section.GetString(key); ok {
+				if err := checkValue(typ, val); err != nil {
+					return fmt.Errorf("%s: %s: %s", name, key, err.Error())
 				}
 			}
 		}
 	}
 
-	return warnings, nil
+	return nil
 }

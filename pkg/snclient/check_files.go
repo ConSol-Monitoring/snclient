@@ -149,8 +149,8 @@ func (l *CheckFiles) Check(ctx context.Context, snc *Agent, check *CheckData, _ 
 		return nil, fmt.Errorf("no path specified")
 	}
 
-	maxFilesLimit, ok, err := snc.config.Section("/settings/check/files").GetInt("max files limit")
-	if err != nil || !ok {
+	maxFilesLimit, ok := snc.config.Section("/settings/check/files").GetInt("max files limit")
+	if !ok {
 		maxFilesLimit = CheckFilesMaxFilesLimit
 	}
 	if l.maxFiles > maxFilesLimit {

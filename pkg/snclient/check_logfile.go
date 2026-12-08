@@ -135,8 +135,8 @@ func (c *CheckLogFile) Check(ctx context.Context, snc *Agent, check *CheckData, 
 	c.LineDelimiter = unescapeNastyCharacters(c.LineDelimiter)
 
 	// set maximum number of lines per file
-	maxLinesPerFileLimit, ok, err := c.snc.config.Section("/settings/check/logfile").GetInt("max lines per file limit")
-	if err != nil || !ok {
+	maxLinesPerFileLimit, ok := c.snc.config.Section("/settings/check/logfile").GetInt("max lines per file limit")
+	if !ok {
 		maxLinesPerFileLimit = maxLinesPerFileMax
 	}
 	c.MaxLinesPerFile = min(c.MaxLinesPerFile, maxLinesPerFileLimit)
@@ -223,7 +223,7 @@ func (c *CheckLogFile) Check(ctx context.Context, snc *Agent, check *CheckData, 
 }
 
 func (c *CheckLogFile) processArguments() (patterns map[string]*regexp.Regexp, allowedPattern []string, err error) {
-	enabled, _, _ := c.snc.config.Section("/modules").GetBool("CheckLogFile")
+	enabled, _ := c.snc.config.Section("/modules").GetBool("CheckLogFile")
 	if !enabled {
 		return nil, nil, fmt.Errorf("module CheckLogFile is not enabled in /modules section")
 	}

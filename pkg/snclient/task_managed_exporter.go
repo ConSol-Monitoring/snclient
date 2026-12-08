@@ -4,17 +4,17 @@ import (
 	"path"
 )
 
-var defaultManagedExporterConfig = ConfigData{
-	"agent path":       "",
-	"agent args":       "",
-	"agent address":    "127.0.0.1:9990",
-	"agent max memory": "256M",
-	"agent user":       "",
-	"port":             "${/settings/WEB/server/port}",
-	"use ssl":          "${/settings/WEB/server/use ssl}",
-	"url prefix":       "/",
-	"url match":        "/metrics",
-	"kill orphaned":    "enabled",
+var defaultManagedExporterConfig = TypedConfigData{
+	"agent path":       strDef(""),
+	"agent args":       strDef(""),
+	"agent address":    strDef("127.0.0.1:9990"),
+	"agent max memory": strDef("256M"),
+	"agent user":       strDef(""),
+	"port":             strDef("${/settings/WEB/server/port}"),
+	"use ssl":          boolDef("${/settings/WEB/server/use ssl}"),
+	"url prefix":       strDef("/"),
+	"url match":        strDef("/metrics"),
+	"kill orphaned":    boolDef("enabled"),
 }
 
 func init() {

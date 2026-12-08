@@ -19,11 +19,11 @@ func init() {
 		"/settings/WEB/server",
 		NewHandlerWeb,
 		ConfigInit{
-			ConfigData{
-				"port":                   "8443",
-				"use ssl":                "1",
-				"allow arguments":        "true",
-				"allow nasty characters": "false",
+			TypedConfigData{
+				"port":                   strDef("8443"),
+				"use ssl":                boolDef("1"),
+				"allow arguments":        boolDef("true"),
+				"allow nasty characters": boolDef("false"),
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,

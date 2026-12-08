@@ -87,11 +87,7 @@ func setListenerAuthInit(password *string, requirePassword *bool, conf *ConfigSe
 	}
 
 	*requirePassword = true
-	reqPw, ok, err := conf.GetBool("require password")
-	if err != nil {
-		return err
-	}
-	if ok {
+	if reqPw, ok := conf.GetBool("require password"); ok {
 		*requirePassword = reqPw
 	}
 
@@ -120,38 +116,22 @@ func (l *Listener) setListenConfig(conf *ConfigSection) error {
 	l.bindAddress = bindAddress
 
 	// parse / set socket timeout.
-	socketTimeout, ok, err := conf.GetDuration("timeout")
-	switch {
-	case err != nil:
-		return fmt.Errorf("invalid timeout specification: %s", err.Error())
-	case ok:
+	socketTimeout, ok := conf.GetDuration("timeout")
+	if ok {
 		l.socketTimeout = socketTimeout
-	default:
+	} else {
 		l.socketTimeout = DefaultSocketTimeout
 	}
 
 	// parse / set ssl config
-	useSsl, _, err := conf.GetBool("use ssl")
-	switch {
-	case err != nil:
-		return fmt.Errorf("invalid use ssl specification: %s", err.Error())
-	case useSsl:
-		if err2 := l.setListenTLSConfig(conf); err2 != nil {
-			return err2
+	if useSsl, _ := conf.GetBool("use ssl"); useSsl {
+		if err := l.setListenTLSConfig(conf); err != nil {
+			return err
 		}
 	}
 
 	// parse / set use hsts header option
-	useHSTS, ok, err := conf.GetBool("use hsts header")
-	switch {
-	case err != nil:
-		return fmt.Errorf("invalid use hsts header specification: %s", err.Error())
-	case ok:
-		l.useHSTSHeader = useHSTS
-	default:
-		// default to false if not specified
-		l.useHSTSHeader = false
-	}
+	l.useHSTSHeader, _ = conf.GetBool("use hsts header")
 
 	return nil
 }

@@ -211,15 +211,9 @@ func (cr *CheckResult) SynthesizePerfConfigMetrics(perfCfg []PerfConfig) {
 	}
 }
 
-// ParsePerformanceDataFromOutputCond checks the 'ignore perfdata' and extracts performance data unless disabled
-func (cr *CheckResult) ParsePerformanceDataFromOutputCond(command string, conf *ConfigSection) {
-	ignorePerfdata, ok, err := conf.GetBool("ignore perfdata")
-	switch {
-	case err != nil:
-		log.Errorf("%s: ignore perfdata: %s", command, err.Error())
-
-		return
-	case ok && ignorePerfdata:
+// ParsePerformanceDataFromOutputCond extracts performance data unless disabled
+func (cr *CheckResult) ParsePerformanceDataFromOutputCond(conf *ConfigSection) {
+	if ignorePerfdata, ok := conf.GetBool("ignore perfdata"); ok && ignorePerfdata {
 		return
 	}
 

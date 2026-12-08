@@ -257,7 +257,7 @@ func (e *ExternalScriptsHandler) registerScriptPath(defaultScriptConfig *ConfigS
 		name := filepath.Base(scriptPath)
 		cmdConf := conf.Section("/settings/external scripts/scripts/" + name)
 		if !cmdConf.HasKey("command") {
-			allow, _, _ := defaultScriptConfig.GetBool("allow arguments")
+			allow, _ := defaultScriptConfig.GetBool("allow arguments")
 			if allow {
 				cmdConf.Set("command", scriptPath+" %ARGS\"%")
 			} else {

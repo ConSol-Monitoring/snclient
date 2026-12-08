@@ -2,7 +2,6 @@ package snclient
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"net/netip"
 	"strings"
@@ -24,13 +23,10 @@ func NewAllowedHostConfig(conf *ConfigSection) (*AllowedHostConfig, error) {
 	}
 
 	// parse / set cache allowed hosts
-	cacheAllowedHosts, ok, err := conf.GetBool("cache allowed hosts")
-	switch {
-	case err != nil:
-		return nil, fmt.Errorf("invalid cache allowed hosts specification: %s", err.Error())
-	case ok:
+	cacheAllowedHosts, ok := conf.GetBool("cache allowed hosts")
+	if ok {
 		ahc.UseCache = cacheAllowedHosts
-	default:
+	} else {
 		ahc.UseCache = true
 	}
 

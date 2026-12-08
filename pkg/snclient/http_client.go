@@ -83,11 +83,8 @@ func (snc *Agent) buildClientHTTPOptions(section *ConfigSection) (options *HTTPC
 	}
 
 	// skip certificate verification
-	insecure, ok, err := section.GetBool("insecure")
-	switch {
-	case err != nil:
-		return nil, fmt.Errorf("insecure: %s", err.Error())
-	case ok:
+	insecure, ok := section.GetBool("insecure")
+	if ok {
 		options.tlsConfig.InsecureSkipVerify = insecure
 	}
 
@@ -120,11 +117,8 @@ func (snc *Agent) buildClientHTTPOptions(section *ConfigSection) (options *HTTPC
 	}
 
 	// request timeout
-	timeout, ok, err := section.GetInt("request timeout")
-	switch {
-	case err != nil:
-		return nil, fmt.Errorf("request timeout: %s", err.Error())
-	case ok:
+	timeout, ok := section.GetInt("request timeout")
+	if ok {
 		options.reqTimeout = timeout
 	}
 

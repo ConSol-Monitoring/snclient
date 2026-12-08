@@ -50,15 +50,15 @@ func init() {
 		"/settings/OpAMP",
 		NewOpAMPHandler,
 		ConfigInit{
-			ConfigData{
-				"url":                "",
-				"registration url":   "",
-				"token":              "",
-				"request timeout":    "30",
-				"retry delay":        "60",
-				"transport":          "auto",
-				"state dir":          "",
-				"allowed file names": "",
+			TypedConfigData{
+				"url":                strDef(""),
+				"registration url":   strDef(""),
+				"token":              strDef(""),
+				"request timeout":    intDef("30"),
+				"retry delay":        durDef("60"),
+				"transport":          strDef("auto"),
+				"state dir":          strDef(""),
+				"allowed file names": strDef(""),
 			},
 			DefaultHTTPClientConfig,
 		},
@@ -124,9 +124,7 @@ func opampConfigDir(conf *Config) string {
 func (o *OpAMPHandler) Init(snc *Agent, section *ConfigSection, conf *Config, runSet *AgentRunSet) (err error) {
 	o.snc, o.section, o.conf, o.runSet = snc, section, conf, runSet
 	o.stateDir = opampStateDir(conf)
-	if o.retry, _, err = section.GetDuration("retry delay"); err != nil {
-		return fmt.Errorf("retry delay: %s", err.Error())
-	}
+	o.retry, _ = section.GetDuration("retry delay")
 	if o.retry <= 0 {
 		o.retry = 60 * time.Second
 	}
@@ -679,14 +677,7 @@ func (o *OpAMPHandler) applyRemoteConfig(remote *protobufs.AgentRemoteConfig) er
 
 		return fmt.Errorf("activating config failed: %s", err.Error())
 	}
-	merged, err := o.snc.ReadConfiguration(o.runSet.files)
-	if err == nil {
-		// remote config is not local admin input, so type errors reject the push
-		if _, err = newConfigSchema().CheckTypes(merged.config); err != nil {
-			err = fmt.Errorf("type check: %s", err.Error())
-		}
-	}
-	if err != nil {
+	if _, err = o.snc.ReadConfiguration(o.runSet.files); err != nil {
 		restore()
 
 		return err

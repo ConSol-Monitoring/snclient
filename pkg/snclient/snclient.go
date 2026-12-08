@@ -314,8 +314,8 @@ func (snc *Agent) Run() {
 	setupUsrSignalChannel(snc.osSignalChannel)
 
 	// how many WMI queries may run in parallel
-	poolSize, ok, err := snc.config.Section("/settings/wmi").GetInt("worker pool")
-	if err != nil || !ok {
+	poolSize, ok := snc.config.Section("/settings/wmi").GetInt("worker pool")
+	if !ok {
 		poolSize = min(0, int64(wmi.DefaultPoolSize))
 	}
 
@@ -616,7 +616,7 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 	// apply defaults
 	for sectionName, defaults := range DefaultConfig {
 		section := config.Section(sectionName)
-		section.MergeData(defaults)
+		section.MergeData(defaults.data())
 	}
 
 	// apply module defaults
@@ -652,7 +652,9 @@ func (snc *Agent) ReadConfiguration(files []string) (initSet *AgentRunSet, err e
 		}
 	}
 
-	snc.validateTypes(config)
+	if typeErr := validateConfigTypes(config); typeErr != nil {
+		return initSet, fmt.Errorf("invalid settings: %s", typeErr.Error())
+	}
 
 	for key, val := range pathSection.data {
 		log.Tracef("conf macro: %s -> %s", key, val)
@@ -673,15 +675,8 @@ func (snc *Agent) initModules(name string, loadable []*LoadableModule, runSet *A
 				continue
 			}
 		}
-		enabled, ok, err := entry.IsEnabled(conf)
-		switch {
-		case err != nil:
-			return err
-		case !ok:
-			log.Tracef("%s %s is disabled by default config. skipping...", name, entry.Name())
-
-			continue
-		case !enabled:
+		enabled, ok := entry.IsEnabled(conf)
+		if !ok || !enabled {
 			log.Tracef("%s %s is disabled by config. skipping...", name, entry.Name())
 
 			continue
@@ -956,9 +951,9 @@ func (snc *Agent) checkAllowed(command string, chk *CheckData, handler CheckHand
 	nastyOk := false
 	ctrlOk := false
 	if chkConfig != nil {
-		_, argsOk, _ = chkConfig.GetBool("allow arguments")
-		_, nastyOk, _ = chkConfig.GetBool("allow nasty characters")
-		_, ctrlOk, _ = chkConfig.GetBool("allow control characters")
+		_, argsOk = chkConfig.GetBool("allow arguments")
+		_, nastyOk = chkConfig.GetBool("allow nasty characters")
+		_, ctrlOk = chkConfig.GetBool("allow control characters")
 		switch {
 		case !checkAllowArguments(chkConfig, chk.rawArgs):
 			return fmt.Errorf("exception processing request: request contained arguments (check the allow arguments option)")
@@ -1447,7 +1442,7 @@ func (snc *Agent) runExternalCommand(ctx context.Context, cmd *exec.Cmd, timeout
 // returns the timeout for builtin external commands
 func (snc *Agent) getBuiltinCmdTimeout() time.Duration {
 	defaultSection := snc.config.Section("/settings/default")
-	timeout, ok, _ := defaultSection.GetDuration("timeout")
+	timeout, ok := defaultSection.GetDuration("timeout")
 	if !ok || timeout <= 0 {
 		return DefaultCmdTimeout
 	}
@@ -1686,7 +1681,7 @@ func (snc *Agent) checkConfigProfiler(config *Config) {
 		return
 	}
 
-	if enabled, _, _ := config.Section("/modules").GetBool("PProfiler"); !enabled {
+	if enabled, _ := config.Section("/modules").GetBool("PProfiler"); !enabled {
 		snc.stopPProfiler()
 
 		return
@@ -1752,13 +1747,7 @@ func (snc *Agent) counterCreate(category, key string, bufferLength, interval tim
 }
 
 func checkAllowArguments(conf *ConfigSection, args []string) bool {
-	allowed, _, err := conf.GetBool("allow arguments")
-	if err != nil {
-		log.Errorf("config error: %s", err.Error())
-
-		return false
-	}
-
+	allowed, _ := conf.GetBool("allow arguments")
 	if allowed {
 		return true
 	}
@@ -1785,13 +1774,7 @@ func containsNastyCharacters(val, nastyChars string) bool {
 
 // checkNastyCharacters checks for nasty characters in cmd and arguments. Returns true if safe.
 func checkNastyCharacters(conf *ConfigSection, cmd string, args []string) bool {
-	allowed, _, err := conf.GetBool("allow nasty characters")
-	if err != nil {
-		log.Errorf("config error: %s", err.Error())
-
-		return false
-	}
-
+	allowed, _ := conf.GetBool("allow nasty characters")
 	if allowed {
 		return true
 	}
@@ -1821,13 +1804,7 @@ func checkNastyCharacters(conf *ConfigSection, cmd string, args []string) bool {
 
 // checkControlCharacters checks for ascii control characters in cmd and arguments. Returns true if safe.
 func checkControlCharacters(conf *ConfigSection, cmd string, args []string) bool {
-	allowed, _, err := conf.GetBool("allow control characters")
-	if err != nil {
-		log.Errorf("config error: %s", err.Error())
-
-		return false
-	}
-
+	allowed, _ := conf.GetBool("allow control characters")
 	if allowed {
 		return true
 	}

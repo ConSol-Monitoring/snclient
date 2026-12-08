@@ -31,10 +31,10 @@ func init() {
 		"/settings/WEBAdmin/server",
 		NewHandlerAdmin,
 		ConfigInit{
-			ConfigData{
-				"port":            "${/settings/WEB/server/port}",
-				"use ssl":         "${/settings/WEB/server/use ssl}",
-				"allow arguments": "true",
+			TypedConfigData{
+				"port":            strDef("${/settings/WEB/server/port}"),
+				"use ssl":         boolDef("${/settings/WEB/server/use ssl}"),
+				"allow arguments": boolDef("true"),
 			},
 			"/settings/default",
 			DefaultListenHTTPConfig,

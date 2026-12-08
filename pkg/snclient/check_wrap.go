@@ -23,8 +23,8 @@ type CheckWrap struct {
 
 func (l *CheckWrap) Build() *CheckData {
 	// set default timeout
-	timeout, ok, err := l.config.GetDuration("timeout")
-	if err != nil || !ok {
+	timeout, ok := l.config.GetDuration("timeout")
+	if !ok {
 		timeout = DefaultCheckTimeout
 	}
 

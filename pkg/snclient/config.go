@@ -43,114 +43,114 @@ const (
 	CacheFileMode = 0o750
 )
 
-var DefaultConfig = map[string]ConfigData{
+var DefaultConfig = map[string]TypedConfigData{
 	"/modules": {
-		"OpAMPClient":            "disabled",
-		"Logrotate":              "enabled",
-		"ProcessMemoryWatcher":   "enabled",
-		"CheckSystem":            "enabled",
-		"CheckSystemUnix":        "enabled",
-		"CheckAlias":             "enabled",
-		"CheckMulti":             "enabled",
-		"CheckExternalScripts":   "disabled",
-		"CheckDisk":              "enabled",
-		"CheckDriveIO":           "enabled",
-		"CheckSwapIO":            "enabled",
-		"CheckWMI":               "disabled",
-		"CheckLogFile":           "disabled",
-		"CheckBuiltinPlugins":    "disabled",
-		"NRPEServer":             "disabled",
-		"WEBServer":              "enabled",
-		"WEBAdminServer":         "disabled",
-		"PrometheusServer":       "disabled",
-		"NodeExporterServer":     "disabled",
-		"WindowsExporterServer":  "disabled",
-		"ExporterExporterServer": "disabled",
-		"ManagedExporterServer":  "disabled",
-		"Updates":                "enabled",
+		"OpAMPClient":            boolDef("disabled"),
+		"Logrotate":              boolDef("enabled"),
+		"ProcessMemoryWatcher":   boolDef("enabled"),
+		"CheckSystem":            boolDef("enabled"),
+		"CheckSystemUnix":        boolDef("enabled"),
+		"CheckAlias":             boolDef("enabled"),
+		"CheckMulti":             boolDef("enabled"),
+		"CheckExternalScripts":   boolDef("disabled"),
+		"CheckDisk":              boolDef("enabled"),
+		"CheckDriveIO":           boolDef("enabled"),
+		"CheckSwapIO":            boolDef("enabled"),
+		"CheckWMI":               boolDef("disabled"),
+		"CheckLogFile":           boolDef("disabled"),
+		"CheckBuiltinPlugins":    boolDef("disabled"),
+		"NRPEServer":             boolDef("disabled"),
+		"WEBServer":              boolDef("enabled"),
+		"WEBAdminServer":         boolDef("disabled"),
+		"PrometheusServer":       boolDef("disabled"),
+		"NodeExporterServer":     boolDef("disabled"),
+		"WindowsExporterServer":  boolDef("disabled"),
+		"ExporterExporterServer": boolDef("disabled"),
+		"ManagedExporterServer":  boolDef("disabled"),
+		"Updates":                boolDef("enabled"),
 	},
 	"/settings/default": {
-		"nasty characters":         DefaultNastyCharacters,
-		"allow control characters": "false",
+		"nasty characters":         strDef(DefaultNastyCharacters),
+		"allow control characters": boolDef("false"),
 	},
 	"/settings/wmi": {
 		// number of WMI queries that may run in parallel; <= 1 uses the default client
-		"worker pool": "3",
+		"worker pool": intDef("3"),
 	},
 	"/settings/updates": {
-		"channel": "stable",
+		"channel": strDef("stable"),
 	},
 	"/settings/updates/channel": {
-		"stable": "https://api.github.com/repos/ConSol-monitoring/snclient/releases",
-		"dev":    "https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts",
+		"stable": strDef("https://api.github.com/repos/ConSol-monitoring/snclient/releases"),
+		"dev":    strDef("https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts"),
 	},
 	"/settings/check/files": {
-		"max files limit": fmt.Sprintf("%d", CheckFilesMaxFilesLimit),
+		"max files limit": intDef(fmt.Sprintf("%d", CheckFilesMaxFilesLimit)),
 	},
 	"/settings/check/logfile": {
-		"max lines per file limit": fmt.Sprintf("%d", maxLinesPerFileMax),
+		"max lines per file limit": intDef(fmt.Sprintf("%d", maxLinesPerFileMax)),
 	},
 	"/settings/check/multi": {
-		"max checks": fmt.Sprintf("%d", defaultMaxChecks),
+		"max checks": intDef(fmt.Sprintf("%d", defaultMaxChecks)),
 	},
 	"/settings/builtin plugins/default": {
-		"disabled": "false",
+		"disabled": boolDef("false"),
 	},
 	"/settings/external scripts/alias/default": {
-		"ignore perfdata": "false",
-		"command":         "",
+		"ignore perfdata": boolDef("false"),
+		"command":         strDef(""),
 	},
 	"/settings/external scripts/scripts/default": {
-		"ignore perfdata": "false",
-		"command":         "",
+		"ignore perfdata": boolDef("false"),
+		"command":         strDef(""),
 	},
 	"/settings/log": {
-		"level": "info",
+		"level": strDef("info"),
 	},
 	"/settings/system/default": {},
 	"/settings/external scripts": {
-		"timeout":                  "60",
-		"script root":              "${scripts}", // root path of all scripts
-		"script path":              "",           // load scripts from this folder automatically
-		"allow arguments":          "false",
-		"allow nasty characters":   "false",
-		"allow control characters": "false",
-		"ignore perfdata":          "false",
+		"timeout":                  durDef("60"),
+		"script root":              strDef("${scripts}"), // root path of all scripts
+		"script path":              strDef(""),           // load scripts from this folder automatically
+		"allow arguments":          boolDef("false"),
+		"allow nasty characters":   boolDef("false"),
+		"allow control characters": boolDef("false"),
+		"ignore perfdata":          boolDef("false"),
 	},
 	"/settings/external scripts/wrappings": {
-		"bat": `${script root}\%SCRIPT% %ARGS%`,
-		"ps1": `cmd /c echo ` +
+		"bat": strDef(`${script root}\%SCRIPT% %ARGS%`),
+		"ps1": strDef(`cmd /c echo ` +
 			`If (-Not (Test-Path "${script root}\%SCRIPT%") ) ` +
 			`{ Write-Host "UNKNOWN: Script ` + "`\"%SCRIPT%`\" not found.\"; exit(3) }; " +
 			`${script root}\%SCRIPT% $ARGS$; ` +
-			`exit($lastexitcode) | ` + POWERSHELL + ` -command -`,
-		"vbs": `cscript.exe //T:30 //NoLogo "${script root}\%SCRIPT%" %ARGS%`,
+			`exit($lastexitcode) | ` + POWERSHELL + ` -command -`),
+		"vbs": strDef(`cscript.exe //T:30 //NoLogo "${script root}\%SCRIPT%" %ARGS%`),
 	},
 }
 
-var DefaultListenTCPConfig = ConfigData{
-	"allowed hosts":       "127.0.0.1, [::1]",
-	"bind to":             "",
-	"cache allowed hosts": "1",
-	"certificate":         "${certificate-path}/server.crt",
-	"certificate key":     "${certificate-path}/server.key",
-	"timeout":             "30",
-	"use ssl":             "0",
+var DefaultListenTCPConfig = TypedConfigData{
+	"allowed hosts":       strDef("127.0.0.1, [::1]"),
+	"bind to":             strDef(""),
+	"cache allowed hosts": boolDef("1"),
+	"certificate":         strDef("${certificate-path}/server.crt"),
+	"certificate key":     strDef("${certificate-path}/server.key"),
+	"timeout":             durDef("30"),
+	"use ssl":             boolDef("0"),
 }
 
-var DefaultListenHTTPConfig = ConfigData{
-	"password":         DefaultPassword,
-	"require password": "true",
-	"use hsts header":  "false",
+var DefaultListenHTTPConfig = TypedConfigData{
+	"password":         strDef(DefaultPassword),
+	"require password": boolDef("true"),
+	"use hsts header":  boolDef("false"),
 }
 
-var DefaultHTTPClientConfig = ConfigData{
-	"insecure":            "false",
-	"tls min version":     "tls1.2",
-	"request timeout":     "60",
-	"username":            "",
-	"password":            "",
-	"client certificates": "",
+var DefaultHTTPClientConfig = TypedConfigData{
+	"insecure":            boolDef("false"),
+	"tls min version":     strDef("tls1.2"),
+	"request timeout":     intDef("60"),
+	"username":            strDef(""),
+	"password":            strDef(""),
+	"client certificates": strDef(""),
 }
 
 func init() {
@@ -613,7 +613,7 @@ func (config *Config) fetchHTTPInclude(inclURL, cacheFile string, section *Confi
 		httpClientSection = NewConfigSection(nil, section.name)
 	}
 	httpClientSection.MergeData(snc.config.Section("/settings/default").data)
-	httpClientSection.MergeData(DefaultHTTPClientConfig)
+	httpClientSection.MergeData(DefaultHTTPClientConfig.data())
 	httpOptions, err := snc.buildClientHTTPOptions(httpClientSection)
 	if err != nil {
 		return err
@@ -863,6 +863,8 @@ func (config *Config) ApplyMergeDefaultsKey(key string, initConf map[string]Conf
 		case string:
 			s := config.Section(val)
 			section.MergeData(s.data)
+		case TypedConfigData:
+			section.MergeData(val.data())
 		case ConfigData:
 			section.MergeData(val)
 		default:
@@ -1209,79 +1211,64 @@ func (cs *ConfigSection) isUsable(key, val string) bool {
 	return true
 }
 
-// GetInt parses int64 from config section, it returns the value if found and sets ok to true.
-// If value is found but cannot be parsed, error is set.
-func (cs *ConfigSection) GetInt(key string) (num int64, ok bool, err error) {
+// GetInt returns the int value from config section. Values are validated at
+// load time, so ok is false only when the key is absent.
+func (cs *ConfigSection) GetInt(key string) (num int64, ok bool) {
 	val, ok := cs.GetString(key)
 	if !ok {
-		return 0, false, nil
+		return 0, false
 	}
-	num, err = strconv.ParseInt(val, 10, 64)
-	if err != nil {
-		return 0, true, fmt.Errorf("ParseInt: %s", err.Error())
-	}
+	num, _ = strconv.ParseInt(val, 10, 64)
 
-	return num, true, nil
+	return num, true
 }
 
-// GetBool parses bool from config section, it returns the value if found and sets ok to true.
-// If value is found but cannot be parsed, error is set.
-func (cs *ConfigSection) GetBool(key string) (val, ok bool, err error) {
+// GetBool returns the bool value from config section. Values are validated at
+// load time, so ok is false only when the key is absent.
+func (cs *ConfigSection) GetBool(key string) (val, ok bool) {
 	raw, ok := cs.GetString(key)
 	if !ok {
-		return false, false, nil
+		return false, false
 	}
-	val, err = convert.BoolE(raw)
-	if err != nil {
-		return false, true, fmt.Errorf("parseBool %s: %s", raw, err.Error())
-	}
+	val, _ = convert.BoolE(raw)
 
-	return val, ok, nil
+	return val, true
 }
 
-// GetDuration parses duration value from config section, it returns the value if found and sets ok to true.
-// If value is found but cannot be parsed, error is set. Return value is in seconds.
-func (cs *ConfigSection) GetDuration(key string) (val time.Duration, ok bool, err error) {
+// GetDuration returns the duration value from config section. Values are
+// validated at load time, so ok is false only when the key is absent.
+func (cs *ConfigSection) GetDuration(key string) (val time.Duration, ok bool) {
 	raw, ok := cs.GetString(key)
 	if !ok {
-		return 0, false, nil
+		return 0, false
 	}
-	num, err := utils.ExpandDuration(raw)
-	if err != nil {
-		return 0, true, fmt.Errorf("GetDuration: %s", err.Error())
-	}
+	num, _ := utils.ExpandDuration(raw)
 
-	return time.Duration(num * float64(time.Second)), true, nil
+	return time.Duration(num * float64(time.Second)), true
 }
 
-// GetBytes parses int value with optional SI
-// If value is found but cannot be parsed, error is set.
-func (cs *ConfigSection) GetBytes(key string) (val uint64, ok bool, err error) {
+// GetBytes returns the size value from config section. Values are validated
+// at load time, so ok is false only when the key is absent.
+func (cs *ConfigSection) GetBytes(key string) (val uint64, ok bool) {
 	raw, ok := cs.GetString(key)
 	if !ok {
-		return 0, false, nil
+		return 0, false
 	}
-	num, err := humanize.ParseBytes(raw)
-	if err != nil {
-		return 0, true, fmt.Errorf("GetBytes: %s", err.Error())
-	}
+	num, _ := humanize.ParseBytes(raw)
 
-	return num, true, nil
+	return num, true
 }
 
-// GetRegexp parses config entry as regular expression. It returns the regexp if found and sets ok to true.
-// If value is found but cannot be parsed, error is set.
-func (cs *ConfigSection) GetRegexp(key string) (val *regexp.Regexp, ok bool, err error) {
+// GetRegexp returns the compiled regexp from config section. Values are
+// validated at load time, so ok is false only when the key is absent.
+func (cs *ConfigSection) GetRegexp(key string) (val *regexp.Regexp, ok bool) {
 	raw, ok := cs.GetString(key)
 	if !ok || raw == "" {
-		return nil, false, nil
+		return nil, false
 	}
-	re, err := regexp.Compile(raw)
-	if err != nil {
-		return nil, true, fmt.Errorf("GetRegexp: %s", err.Error())
-	}
+	re, _ := regexp.Compile(raw)
 
-	return re, true, nil
+	return re, true
 }
 
 // ConfigData contains data for a section.

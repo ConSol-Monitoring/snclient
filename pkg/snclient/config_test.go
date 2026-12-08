@@ -23,7 +23,7 @@ func TestConfigPkgDefaults(t *testing.T) {
 
 	defaults := NewConfig(false)
 	for name, data := range DefaultConfig {
-		defaults.Section(name).MergeData(data)
+		defaults.Section(name).MergeData(data.data())
 	}
 	defaults.ApplyMergeDefaultsAll(moduleConfigDefaults)
 

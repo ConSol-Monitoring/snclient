@@ -64,7 +64,7 @@ func (l *CheckSwapIO) Build() *CheckData {
 }
 
 func (l *CheckSwapIO) Check(_ context.Context, snc *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
-	enabled, _, _ := snc.config.Section("/modules").GetBool("CheckSwapIO")
+	enabled, _ := snc.config.Section("/modules").GetBool("CheckSwapIO")
 	if !enabled {
 		return nil, fmt.Errorf("module CheckSwapIO is not enabled in /modules section")
 	}

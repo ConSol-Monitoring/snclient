@@ -63,14 +63,14 @@ func init() {
 		"/settings/updates",
 		NewUpdateHandler,
 		ConfigInit{
-			ConfigData{
-				"automatic updates": "disabled",
-				"automatic restart": "disabled",
-				"channel":           "stable",
-				"pre release":       "false",
-				"update interval":   "1h",
-				"update hours":      "0-24",
-				"update days":       "mon-sun",
+			TypedConfigData{
+				"automatic updates": boolDef("disabled"),
+				"automatic restart": boolDef("disabled"),
+				"channel":           strDef("stable"),
+				"pre release":       boolDef("false"),
+				"update interval":   durDef("1h"),
+				"update hours":      strDef("0-24"),
+				"update days":       strDef("mon-sun"),
 			},
 			DefaultHTTPClientConfig,
 		},
@@ -136,27 +136,15 @@ func (u *UpdateHandler) setConfig(section *ConfigSection) error {
 		u.channel = channel
 	}
 
-	preRelease, ok, err := section.GetBool("pre release")
-	switch {
-	case err != nil:
-		return fmt.Errorf("pre release: %s", err.Error())
-	case ok:
+	if preRelease, ok := section.GetBool("pre release"); ok {
 		u.preRelease = preRelease
 	}
 
-	autoUpdate, ok, err := section.GetBool("automatic updates")
-	switch {
-	case err != nil:
-		return fmt.Errorf("automatic updates: %s", err.Error())
-	case ok:
+	if autoUpdate, ok := section.GetBool("automatic updates"); ok {
 		u.automaticUpdates = autoUpdate
 	}
 
-	autoRestart, ok, err := section.GetBool("automatic restart")
-	switch {
-	case err != nil:
-		return fmt.Errorf("automatic restarts: %s", err.Error())
-	case ok:
+	if autoRestart, ok := section.GetBool("automatic restart"); ok {
 		if autoRestart {
 			u.automaticRestart = RestartAlways
 		} else {
@@ -164,11 +152,7 @@ func (u *UpdateHandler) setConfig(section *ConfigSection) error {
 		}
 	}
 
-	updateInterval, ok, err := section.GetDuration("update interval")
-	switch {
-	case err != nil:
-		return fmt.Errorf("update interval: %s", err.Error())
-	case ok:
+	if updateInterval, ok := section.GetDuration("update interval"); ok {
 		u.updateInterval = updateInterval
 	}
 

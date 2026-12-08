@@ -29,10 +29,10 @@ const (
 )
 
 // DefaultSystemTaskConfig sets defaults for windows and unix system task
-var DefaultSystemTaskConfig = ConfigData{
-	"default buffer length": "15m",
-	"device filter":         "^veth",
-	"metrics interval":      "5s",
+var DefaultSystemTaskConfig = TypedConfigData{
+	"default buffer length": durDef("15m"),
+	"device filter":         reDef("^veth"),
+	"metrics interval":      durDef("5s"),
 }
 
 // initialization function first discovers partitions
@@ -188,26 +188,15 @@ func (c *CheckSystemHandler) Init(snc *Agent, section *ConfigSection, _ *Config,
 		log.Debugf("logs saved during System handler init() functions:\n%s", logs)
 	}
 
-	bufferLength, _, err := section.GetDuration("default buffer length")
-	if err != nil {
-		return fmt.Errorf("default buffer length: %s", err.Error())
-	}
-	c.bufferLength = bufferLength
+	c.bufferLength, _ = section.GetDuration("default buffer length")
 
-	metricsInterval, _, err := section.GetDuration("metrics interval")
-	if err != nil {
-		return fmt.Errorf("metrics interval: %s", err.Error())
-	}
+	metricsInterval, _ := section.GetDuration("metrics interval")
 	if metricsInterval <= 0 {
 		metricsInterval = DefaultSystemMetricsMeasureInterval
 	}
 	c.metricsInterval = metricsInterval
 
-	deviceFilter, ok, err := section.GetRegexp("device filter")
-	if err != nil {
-		return fmt.Errorf("device filter: %s", err.Error())
-	}
-	if ok && deviceFilter != nil {
+	if deviceFilter, ok := section.GetRegexp("device filter"); ok && deviceFilter != nil {
 		c.deviceFilter = []regexp.Regexp{*deviceFilter}
 	}
 

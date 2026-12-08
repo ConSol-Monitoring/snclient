@@ -1,7 +1,6 @@
 package snclient
 
 import (
-	"fmt"
 	"os"
 	"time"
 
@@ -18,8 +17,8 @@ func init() {
 		"/settings/log/file",
 		NewLogrotateHandler,
 		ConfigInit{
-			ConfigData{
-				"max size": "0",
+			TypedConfigData{
+				"max size": sizeDef("0"),
 			},
 		},
 	)
@@ -42,11 +41,7 @@ func (l *LogrotateHandler) Init(snc *Agent, section *ConfigSection, _ *Config, _
 	l.snc = snc
 	l.stopChannel = make(chan bool)
 
-	maxSize, _, err := section.GetBytes("max size")
-	if err != nil {
-		return fmt.Errorf("max size: %s", err.Error())
-	}
-	l.maxSize = maxSize
+	l.maxSize, _ = section.GetBytes("max size")
 
 	return nil
 }

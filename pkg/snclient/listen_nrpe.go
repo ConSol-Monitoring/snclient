@@ -15,11 +15,11 @@ func init() {
 		"/settings/NRPE/server",
 		NewHandlerNRPE,
 		ConfigInit{
-			ConfigData{
-				"port":                   "5666",
-				"use ssl":                "true",
-				"allow arguments":        "true",
-				"allow nasty characters": "false",
+			TypedConfigData{
+				"port":                   strDef("5666"),
+				"use ssl":                boolDef("true"),
+				"allow arguments":        boolDef("true"),
+				"allow nasty characters": boolDef("false"),
 			},
 			"/settings/default",
 			DefaultListenTCPConfig,

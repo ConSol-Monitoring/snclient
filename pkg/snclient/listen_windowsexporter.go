@@ -12,11 +12,11 @@ func init() {
 		"/settings/WindowsExporter/server",
 		NewHandlerWindowsExporter,
 		ConfigInit{
-			ConfigData{
-				"agent path":    "${shared-path}/exporter/windows_exporter.exe",
-				"agent args":    "",
-				"agent address": "127.0.0.1:9990",
-				"url prefix":    "/node",
+			TypedConfigData{
+				"agent path":    strDef("${shared-path}/exporter/windows_exporter.exe"),
+				"agent args":    strDef(""),
+				"agent address": strDef("127.0.0.1:9990"),
+				"url prefix":    strDef("/node"),
 			},
 			defaultManagedExporterConfig,
 			"/settings/default",

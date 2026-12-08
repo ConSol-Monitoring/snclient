@@ -23,48 +23,49 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestConfigSchemaTypes(t *testing.T) {
-	schema := newConfigSchema()
-
-	// bool from DefaultConfig
-	assert.Equal(t, TypeBool, schema.Sections["/settings/external scripts"]["allow arguments"].Type)
-	// module switch from moduleConfigDefaults
-	assert.Equal(t, TypeBool, schema.Sections["/settings/OpAMP"]["OpAMPClient"].Type)
-	// suffixed duration from DefaultConfig
-	assert.Equal(t, TypeDuration, schema.Sections["/settings/system/default"]["metrics interval"].Type)
-	// plain numbers stay type-less (ambiguous seconds vs counts)
-	assert.Equal(t, TypeString, schema.Sections["/settings/OpAMP"]["request timeout"].Type)
-	// plain numbers stay type-less (ambiguous seconds vs counts)
-	assert.Equal(t, TypeString, schema.Sections["/settings/check/files"]["max files limit"].Type)
-	// tls min version must not be treated as a bool/duration
-	assert.Equal(t, TypeString, schema.Sections["/settings/default"]["tls min version"].Type)
+func TestDefaultTypes(t *testing.T) {
+	// type declared on the section's own defaults
+	assert.Equal(t, TypeBool, mustType(t, "/settings/external scripts", "allow arguments"))
+	// module switch type from the /modules defaults
+	assert.Equal(t, TypeBool, mustType(t, "/modules", "OpAMPClient"))
+	// inherited from the sibling default section
+	assert.Equal(t, TypeDuration, mustType(t, "/settings/system/unix", "metrics interval"))
+	// inherited from /settings/default (merged listener defaults)
+	assert.Equal(t, TypeDuration, mustType(t, "/settings/NRPE/server", "timeout"))
+	assert.Equal(t, TypeBool, mustType(t, "/settings/WEB/server", "use ssl"))
+	// a key with no declared type anywhere has no declared type
+	typ, typed := defaultType("/settings/log", "verbose")
+	assert.False(t, typed)
+	assert.Equal(t, TypeString, typ)
 }
 
-func TestConfigSchemaCheckTypes(t *testing.T) {
+func mustType(t *testing.T, section, key string) ConfigType {
+	t.Helper()
+	typ, typed := defaultType(section, key)
+	require.True(t, typed)
+
+	return typ
+}
+
+func TestValidateConfigTypes(t *testing.T) {
 	conf := NewConfig(false)
 	conf.Section("/settings/OpAMP").Set("request timeout", "30")
 	conf.Section("/modules").Set("OpAMPClient", "enabled")
-	// unknown key in a known section is a warning, not an error
+	// untyped key and unknown section are allowed
 	conf.Section("/settings/OpAMP").Set("future key", "x")
-	// unknown section is allowed
 	conf.Section("/settings/new feature").Set("anything", "goes")
-
-	schema := newConfigSchema()
-	warnings, err := schema.CheckTypes(conf)
-	require.NoError(t, err)
-	assert.NotEmpty(t, warnings)
-	assert.Contains(t, warnings[0], "future key")
+	require.NoError(t, validateConfigTypes(conf))
 
 	// bool key with a non-bool value is an error
 	conf.Section("/modules").Set("OpAMPClient", "maybe")
-	_, err = schema.CheckTypes(conf)
+	err := validateConfigTypes(conf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "OpAMPClient")
 
 	// duration key with a non-duration value is an error
 	conf.Section("/modules").Set("OpAMPClient", "enabled")
 	conf.Section("/settings/system/default").Set("metrics interval", "soon")
-	_, err = schema.CheckTypes(conf)
+	err = validateConfigTypes(conf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "metrics interval")
 }

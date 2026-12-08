@@ -169,11 +169,7 @@ func (l *HandlerManagedExporter) Init(snc *Agent, conf *ConfigSection, _ *Config
 	}
 	l.allowedHosts = allowedHosts
 
-	killOrphaned, _, err := conf.GetBool("kill orphaned")
-	if err != nil {
-		return err
-	}
-	l.killOrphaned = killOrphaned
+	l.killOrphaned, _ = conf.GetBool("kill orphaned")
 
 	if l.initCallback != nil {
 		l.initCallback()

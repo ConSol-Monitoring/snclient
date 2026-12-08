@@ -197,8 +197,8 @@ func (l *CheckMulti) overallTimeoutResult(check *CheckData, snc *Agent, children
 }
 
 func (l *CheckMulti) externalScriptTimeout(snc *Agent) time.Duration {
-	timeout, ok, err := snc.config.Section("/settings/external scripts").GetDuration("timeout")
-	if err != nil || !ok || timeout <= 0 {
+	timeout, ok := snc.config.Section("/settings/external scripts").GetDuration("timeout")
+	if !ok || timeout <= 0 {
 		return snc.getBuiltinCmdTimeout()
 	}
 
@@ -239,7 +239,7 @@ func (l *CheckMulti) remainingTimeout(ctx context.Context) time.Duration {
 
 func (l *CheckMulti) Check(ctx context.Context, snc *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
 	start := time.Now()
-	enabled, _, _ := snc.config.Section("/modules").GetBool("CheckMulti")
+	enabled, _ := snc.config.Section("/modules").GetBool("CheckMulti")
 	if !enabled {
 		return nil, fmt.Errorf("module CheckMulti is not enabled in /modules section")
 	}
@@ -254,8 +254,8 @@ func (l *CheckMulti) Check(ctx context.Context, snc *Agent, check *CheckData, _ 
 	}
 	ctx = context.WithValue(ctx, checkMultiDepthKey{}, depth+1)
 
-	maxChecks, ok, err := snc.config.Section("/settings/check/multi").GetInt("max checks")
-	if err != nil || !ok || maxChecks <= 0 {
+	maxChecks, ok := snc.config.Section("/settings/check/multi").GetInt("max checks")
+	if !ok || maxChecks <= 0 {
 		maxChecks = defaultMaxChecks
 	}
 

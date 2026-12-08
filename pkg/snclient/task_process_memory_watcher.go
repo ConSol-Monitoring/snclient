@@ -19,10 +19,10 @@ func init() {
 		"/settings/process memory",
 		NewProcessMemoryWatcherHandler,
 		ConfigInit{
-			ConfigData{
-				"check interval":       "5s",
-				"memory limit":         "512MiB",
-				"ProcessMemoryWatcher": "enabled",
+			TypedConfigData{
+				"check interval":       durDef("5s"),
+				"memory limit":         sizeDef("512MiB"),
+				"ProcessMemoryWatcher": boolDef("enabled"),
 			},
 		},
 	)
@@ -48,16 +48,9 @@ func (p *ProcessMemoryWatcherHandler) Init(snc *Agent, section *ConfigSection, _
 	p.snc = snc
 	p.stopChannel = make(chan bool)
 
-	memoryLimit, _, err := section.GetBytes("memory limit")
-	if err != nil {
-		return fmt.Errorf("memory limit: %s", err.Error())
-	}
-	p.memoryLimit = memoryLimit
+	p.memoryLimit, _ = section.GetBytes("memory limit")
 
-	checkInterval, _, err := section.GetDuration("check interval")
-	if err != nil {
-		return fmt.Errorf("check interval: %s", err.Error())
-	}
+	checkInterval, _ := section.GetDuration("check interval")
 	if checkInterval <= 0 {
 		return fmt.Errorf("check interval: must be greater than 0")
 	}
