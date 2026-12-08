@@ -494,7 +494,6 @@ func (o *OpAMPHandler) callbacks(ctx context.Context, ident *opampIdentity, auto
 
 			return nil
 		},
-		OnConnect: func(context.Context) { o.reportFullState() },
 		OnMessage: func(_ context.Context, msg *types.MessageData) {
 			o.onMessage(msg) //nolint:contextcheck // parser does not fetch for remote files
 		},
@@ -598,13 +597,6 @@ func (o *OpAMPHandler) reportRemoteStatus(hash []byte, status protobufs.RemoteCo
 	if opampClient != nil {
 		_ = opampClient.SetRemoteConfigStatus(&protobufs.RemoteConfigStatus{LastRemoteConfigHash: hash, Status: status, ErrorMessage: errMsg})
 	}
-}
-
-// reportFullState resets the pushed set. The server asks for the full state on
-// every new connection, so drop the old files and reload to re-read them.
-func (o *OpAMPHandler) reportFullState() {
-	_ = os.RemoveAll(opampConfigDir(o.conf))
-	o.snc.osSignalChannel <- syscall.SIGHUP
 }
 
 func (o *OpAMPHandler) onMessage(msg *types.MessageData) {
