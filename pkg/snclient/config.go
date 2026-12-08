@@ -81,8 +81,8 @@ var DefaultConfig = map[string]TypedConfigData{
 		"channel": TypedKey{"stable", TypeString},
 	},
 	"/settings/updates/channel": {
-		"stable": TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/releases", TypeString},
-		"dev":    TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts", TypeString},
+		"stable": TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/releases", TypeURL},
+		"dev":    TypedKey{"https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts", TypeURL},
 	},
 	"/settings/check/files": {
 		"max files limit": TypedKey{fmt.Sprintf("%d", CheckFilesMaxFilesLimit), TypeInt},

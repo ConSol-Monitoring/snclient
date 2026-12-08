@@ -2,6 +2,7 @@ package snclient
 
 import (
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -22,6 +23,7 @@ const (
 	TypeBytes
 	TypeRegexp
 	TypeStringList
+	TypeURL
 )
 
 // TypedKey is a default value with its declared type.
@@ -77,6 +79,11 @@ func checkValue(typ ConfigType, val string) error {
 		if _, err := regexp.Compile(val); err != nil {
 			return fmt.Errorf("not a regexp")
 		}
+	case TypeURL:
+		u, err := url.Parse(val)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file") {
+			return fmt.Errorf("not a url (file, http or https)")
+		}
 	default:
 		// TypeString and TypeStringList have no validation
 	}
@@ -84,20 +91,16 @@ func checkValue(typ ConfigType, val string) error {
 	return nil
 }
 
-// dataSections hold user-defined keys (update channel names), so unknown
-// keys there are valid.
-var dataSections = map[string]bool{
-	"/settings/updates/channel": true,
+// userKeyTypes declares the type of user-defined keys in a section. The
+// updates channel section maps channel names (any name) to update urls.
+var userKeyTypes = map[string]ConfigType{
+	"/settings/updates/channel": TypeURL,
 }
 
 // knownSection reports whether the section has its own declared defaults.
 // Unknown sections are allowed (forward compatibility); unknown keys in a
-// known section are a warning. Data sections with user-defined keys are
-// not known.
+// known section are a warning.
 func knownSection(section string) bool {
-	if dataSections[section] {
-		return false
-	}
 	if _, ok := DefaultConfig[section]; ok {
 		return true
 	}
@@ -170,6 +173,13 @@ func validateConfigTypes(conf *Config) (warnings []string, err error) {
 		for _, key := range section.keys {
 			prefix := section.sourcePrefix(key)
 			typ, typed := defaultType(name, key)
+			if !typed {
+				// user-defined keys (update channel names) use the
+				// section's declared value type instead of a warning
+				if utyp, ok := userKeyTypes[name]; ok {
+					typ, typed = utyp, true
+				}
+			}
 			if !typed {
 				if known {
 					warnings = append(warnings, fmt.Sprintf("%s%s: unknown key %s", prefix, name, key))
