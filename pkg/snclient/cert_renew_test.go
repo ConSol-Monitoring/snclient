@@ -274,7 +274,7 @@ func TestRegisterTags(t *testing.T) {
 
 	section := NewConfigSection(nil, "/settings/OpAMP")
 	section.Set("insecure", "enabled")
-	section.Set("tags", "env=prod,role=db")
+	section.Set("tags", "dmz,linux")
 	handler := &OpAMPHandler{
 		snc:      NewAgentSimple(&AgentFlags{Mode: ModeServer, ConfigFiles: []string{}}),
 		stateDir: t.TempDir(),
@@ -287,7 +287,7 @@ func TestRegisterTags(t *testing.T) {
 	regURL := "https://" + strings.TrimPrefix(server.URL, "https://") + "/register"
 	ident, err := handler.register(context.Background(), regURL)
 	require.NoError(t, err)
-	assert.Equal(t, "env=prod,role=db", gotTags, "tags reach the registration body")
+	assert.Equal(t, "dmz,linux", gotTags, "tags reach the registration body")
 	assert.Equal(t, "abcdef0123456789abcdef0123456789", ident.InstanceUID)
 }
 
