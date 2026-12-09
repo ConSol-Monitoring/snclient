@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -228,4 +229,41 @@ func TestCertRenewRejects(t *testing.T) {
 	err := handler.renewCert(context.Background(), ident)
 	require.Error(t, err, "non-200 must fail")
 	assert.Contains(t, err.Error(), "certificate renewal failed")
+}
+
+func TestRegisterRejected(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		res.WriteHeader(http.StatusUnauthorized)
+		_, _ = res.Write([]byte("Unauthorized: registration token does not match"))
+	}))
+	defer server.Close()
+
+	// the test server certificate is not trusted, like the dev setup with insecure = true
+	section := NewConfigSection(nil, "/settings/OpAMP")
+	section.Set("insecure", "enabled")
+	handler := &OpAMPHandler{
+		snc:      NewAgentSimple(&AgentFlags{Mode: ModeServer, ConfigFiles: []string{}}),
+		stateDir: t.TempDir(),
+		section:  section,
+		conf:     NewConfig(false),
+	}
+	opts, err := handler.snc.buildClientHTTPOptions(handler.section)
+	require.NoError(t, err)
+	handler.opts = opts
+	// the url embeds a credential that must never leak into the error
+	regURL := "https://user:secretpw@" + strings.TrimPrefix(server.URL, "https://") + "/register"
+	_, err = handler.register(context.Background(), regURL)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "registration failed at", "must say it is a registration")
+	assert.Contains(t, err.Error(), "401")
+	assert.Contains(t, err.Error(), "registration token does not match", "server body surfaces the reason")
+	assert.Contains(t, err.Error(), "user:...@", "credential is redacted")
+	assert.NotContains(t, err.Error(), "secretpw", "credential must not leak")
+}
+
+func TestPollRejectedHint(t *testing.T) {
+	hint := pollRejectedHint("https://192.168.99.99/dev/opamp", "/tmp/opamp/agent.json")
+	assert.Contains(t, hint, "poll credentials")
+	assert.Contains(t, hint, "/tmp/opamp/agent.json")
+	assert.NotContains(t, hint, "registration failed")
 }

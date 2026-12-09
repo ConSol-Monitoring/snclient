@@ -44,6 +44,9 @@ const (
 		protobufs.AgentCapabilities_AgentCapabilities_AcceptsRestartCommand
 
 	opampMaxBody = 1 << 20
+
+	// opampDetailLimit limits the error body read from a rejected request
+	opampDetailLimit = 256
 )
 
 func init() {
@@ -225,6 +228,7 @@ func (o *OpAMPHandler) identity(ctx context.Context) (*opampIdentity, error) {
 		if err = json.Unmarshal(data, ident); err != nil {
 			return nil, fmt.Errorf("reading %s: %s", file, err.Error())
 		}
+		log.Debugf("[opamp] already registered, using stored identity %s (server %s)", file, redactURLPassword(ident.URL))
 
 		return ident, nil
 	case !errors.Is(err, os.ErrNotExist):
@@ -232,9 +236,11 @@ func (o *OpAMPHandler) identity(ctx context.Context) (*opampIdentity, error) {
 	}
 
 	if regURL, _ := o.section.GetString("registration url"); regURL != "" {
+		log.Debugf("[opamp] not registered yet, registering at %s", redactURLPassword(regURL))
 		if ident, err = o.register(ctx, regURL); err != nil {
 			return nil, err
 		}
+		log.Debugf("[opamp] registered, opamp server is %s", redactURLPassword(ident.URL))
 	} else {
 		// local settings: random uid, stored so it stays stable
 		uid := make([]byte, 16)
@@ -314,21 +320,21 @@ func (o *OpAMPHandler) register(ctx context.Context, regURL string) (*opampIdent
 	httpClient := o.httpClient()
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("registration failed: %s", redactQuery(err.Error(), regURL))
+		return nil, fmt.Errorf("registration failed at %s: %s", redactURLPassword(regURL), redactQuery(err.Error(), regURL))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("registration failed: %s", resp.Status)
+		return nil, fmt.Errorf("registration failed at %s: %s%s", redactURLPassword(regURL), resp.Status, rejectedDetail(resp.Body))
 	}
 	ident := &opampIdentity{}
 	if err = json.NewDecoder(io.LimitReader(resp.Body, opampMaxBody)).Decode(ident); err != nil {
-		return nil, fmt.Errorf("registration response: %s", err.Error())
+		return nil, fmt.Errorf("registration response of %s: %s", redactURLPassword(regURL), err.Error())
 	}
 	if _, err = parseInstanceUID(ident.InstanceUID); err != nil {
-		return nil, fmt.Errorf("registration response: %s", err.Error())
+		return nil, fmt.Errorf("registration response of %s: %s", redactURLPassword(regURL), err.Error())
 	}
 	if err = requireHTTPS(ident.URL); err != nil {
-		return nil, fmt.Errorf("registration response url: %s", err.Error())
+		return nil, fmt.Errorf("registration response url of %s: %s", redactURLPassword(regURL), err.Error())
 	}
 	if ident.Certificate != "" {
 		if err := writeFile(filepath.Join(o.stateDir, "client.crt"), []byte(ident.Certificate)); err != nil {
@@ -337,6 +343,17 @@ func (o *OpAMPHandler) register(ctx context.Context, regURL string) (*opampIdent
 	}
 
 	return ident, nil
+}
+
+// rejectedDetail reads a short error body from a rejected request so it can
+// be appended to the client side error message.
+func rejectedDetail(body io.ReadCloser) string {
+	data, err := io.ReadAll(io.LimitReader(body, opampDetailLimit))
+	if err != nil || len(data) == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(" (server says: %s)", strings.TrimSpace(string(data)))
 }
 
 func redactQuery(msg, rawURL string) string {
@@ -383,6 +400,7 @@ func (o *OpAMPHandler) tlsConfig() (*tls.Config, error) {
 // errors are expected, so they log at debug instead of warn.
 type opampLogger struct {
 	quiet    bool
+	pollURL  string // redacted opamp server url, used in the 401 hint
 	identity string // stored identity file, used in the 401 hint
 }
 
@@ -397,10 +415,22 @@ func (l opampLogger) Errorf(_ context.Context, format string, v ...any) {
 	} else {
 		log.Warnf("[opamp] %s", msg)
 	}
-	// a 401 is silent on the server side, so explain what to check
+	// a rejected opamp poll is silent on the server side, so explain what
+	// happened: the stored identity is not valid for the server. This is
+	// not a registration failure, the poll url comes from a past registration.
 	if strings.Contains(msg, "401") {
-		log.Warnf("[opamp] the server rejected the credentials. Check the registration token in /settings/OpAMP, or delete the stored identity %s if the server registration was rotated", l.identity)
+		log.Warnf("[opamp] %s", pollRejectedHint(l.pollURL, l.identity))
 	}
+}
+
+// pollRejectedHint explains a 401 from the opamp poll endpoint: the stored
+// identity is rejected, so the agent must re-register. Registration errors
+// carry their own messages and do not use this hint.
+func pollRejectedHint(pollURL, identity string) string {
+	return fmt.Sprintf(
+		"the server rejected the opamp poll credentials for %s. Delete the stored identity %s to re-register (a rotated registration token or recreated server state causes this)",
+		pollURL, identity,
+	)
 }
 
 // connect starts the OpAMP client and returns nil once started.
@@ -458,7 +488,11 @@ func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, us
 	}
 	// auto mode probes websocket first, so a failure is expected and quiet.
 	quiet := useWS && autoFallback
-	logger := opampLogger{quiet: quiet, identity: filepath.Join(o.stateDir, "agent.json")}
+	logger := opampLogger{
+		quiet:    quiet,
+		pollURL:  redactURLPassword(serverURL),
+		identity: filepath.Join(o.stateDir, "agent.json"),
+	}
 	var opampClient client.OpAMPClient
 	if useWS {
 		settings.OpAMPServerURL = "wss" + strings.TrimPrefix(serverURL, "https")
