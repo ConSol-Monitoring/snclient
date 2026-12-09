@@ -53,8 +53,9 @@ Register a new task module `OpAMPClient` (file:
     retry delay = 60
     # time between polls of the server (HTTP polling and WebSocket heartbeat)
     poll interval = 30s
-    # comma separated tags sent at registration (section 4)
-    # tags = dmz,linux
+    # comma separated tags sent at registration (section 4). A tag can
+    # be key=value, for example role=linux
+    # tags = dmz,role=linux
     # http, websocket or auto (try WebSocket, then HTTP polling)
     transport = auto
     # directory for the agent identity file and pushed config (see section 4)
