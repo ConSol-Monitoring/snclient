@@ -41,12 +41,16 @@ const (
 		protobufs.AgentCapabilities_AgentCapabilities_ReportsHealth |
 		protobufs.AgentCapabilities_AgentCapabilities_ReportsRemoteConfig |
 		protobufs.AgentCapabilities_AgentCapabilities_AcceptsRemoteConfig |
-		protobufs.AgentCapabilities_AgentCapabilities_AcceptsRestartCommand
+		protobufs.AgentCapabilities_AgentCapabilities_AcceptsRestartCommand |
+		protobufs.AgentCapabilities_AgentCapabilities_ReportsHeartbeat
 
 	opampMaxBody = 1 << 20
 
 	// opampDetailLimit limits the error body read from a rejected request
 	opampDetailLimit = 256
+
+	// opampDefaultPoll is the default poll interval (and the config default).
+	opampDefaultPoll = 30 * time.Second
 )
 
 func init() {
@@ -62,6 +66,8 @@ func init() {
 				"token":              TypedKey{"", TypeString},
 				"request timeout":    TypedKey{"30", TypeInt},
 				"retry delay":        TypedKey{"60", TypeDuration},
+				"poll interval":      TypedKey{opampDefaultPoll.String(), TypeDuration},
+				"tags":               TypedKey{"", TypeStringList},
 				"transport":          TypedKey{"auto", TypeString},
 				"state dir":          TypedKey{"", TypeString},
 				"allowed file names": TypedKey{"", TypeString},
@@ -88,14 +94,15 @@ type opampRemoteStatus struct {
 type OpAMPHandler struct {
 	noCopy noCopy
 
-	snc      *Agent
-	runSet   *AgentRunSet
-	section  *ConfigSection
-	conf     *Config
-	stateDir string
-	retry    time.Duration
-	opts     *HTTPClientOptions
-	started  time.Time
+	snc          *Agent
+	runSet       *AgentRunSet
+	section      *ConfigSection
+	conf         *Config
+	stateDir     string
+	retry        time.Duration
+	pollInterval time.Duration
+	opts         *HTTPClientOptions
+	started      time.Time
 
 	mutex  sync.Mutex
 	client client.OpAMPClient
@@ -133,6 +140,10 @@ func (o *OpAMPHandler) Init(snc *Agent, section *ConfigSection, conf *Config, ru
 	o.retry, _ = section.GetDuration("retry delay")
 	if o.retry <= 0 {
 		o.retry = 60 * time.Second
+	}
+	o.pollInterval, _ = section.GetDuration("poll interval")
+	if o.pollInterval <= 0 {
+		o.pollInterval = opampDefaultPoll
 	}
 	if o.opts, err = snc.buildClientHTTPOptions(section); err != nil {
 		return err
@@ -304,10 +315,11 @@ func (o *OpAMPHandler) register(ctx context.Context, regURL string) (*opampIdent
 	if err != nil {
 		return nil, fmt.Errorf("creating csr failed: %s", err.Error())
 	}
+	tags, _ := o.section.GetStringList("tags")
 	body, err := json.Marshal(map[string]string{
 		"csr": csr, "host_name": hostName, "agent": "snclient", "version": o.snc.Version(),
 		"os": runtime.GOOS, "arch": runtime.GOARCH, "web_admin_url": o.webAdminURL(),
-		"ip_addresses": strings.Join(hostIPs(), ","),
+		"ip_addresses": strings.Join(hostIPs(), ","), "tags": strings.Join(tags, ","),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encoding registration failed: %s", err.Error())
@@ -479,12 +491,14 @@ func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, us
 		header.Set("Authorization", "Bearer "+token)
 	}
 
+	interval := o.pollInterval
 	settings := types.StartSettings{
 		Header:             header,
 		TLSConfig:          tlsConf,
 		InstanceUid:        uid,
 		Callbacks:          o.callbacks(ctx, ident, useWS && autoFallback),
 		RemoteConfigStatus: o.loadRemoteStatus(),
+		HeartbeatInterval:  &interval,
 	}
 	// auto mode probes websocket first, so a failure is expected and quiet.
 	quiet := useWS && autoFallback

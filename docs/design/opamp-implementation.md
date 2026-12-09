@@ -51,6 +51,10 @@ Register a new task module `OpAMPClient` (file:
     request timeout = 30
     # minimum delay between connection attempts on failure
     retry delay = 60
+    # time between polls of the server (HTTP polling and WebSocket heartbeat)
+    poll interval = 30s
+    # comma separated tags sent at registration (section 4)
+    # tags = dmz,linux
     # http, websocket or auto (try WebSocket, then HTTP polling)
     transport = auto
     # directory for the agent identity file and pushed config (see section 4)
@@ -67,6 +71,7 @@ password and client certificates work as in other sections.
 Phase 1 declares exactly this:
 
 - `ReportsStatus` (required by the spec)
+- `ReportsHeartbeat` to set the poll interval (config key `poll interval`)
 - `ReportsEffectiveConfig` on every OpAMP client (section 5)
 - `ReportsHealth`
 - `ReportsRemoteConfig`
@@ -234,7 +239,9 @@ First start only:
    agent generates the outbound key and CSR in the state dir (section
    6) and POSTs it as JSON to the registration URL. The request body
    carries `csr` (PEM), `host_name`, `agent` (`snclient`), `version`,
-   `os` and `arch`.
+   `os`, `arch`, `web_admin_url`, `ip_addresses` (comma separated) and
+   `tags` (comma separated). The address fields let the server reach the
+   agent over its admin API without a DNS lookup.
 2. The server answers JSON:
 
 ```json

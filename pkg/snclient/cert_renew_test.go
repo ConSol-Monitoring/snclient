@@ -261,6 +261,55 @@ func TestRegisterRejected(t *testing.T) {
 	assert.NotContains(t, err.Error(), "secretpw", "credential must not leak")
 }
 
+func TestRegisterTags(t *testing.T) {
+	var gotTags string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		body, _ := io.ReadAll(req.Body)
+		var data map[string]string
+		_ = json.Unmarshal(body, &data)
+		gotTags = data["tags"]
+		_, _ = res.Write([]byte(`{"instance_uid":"abcdef0123456789abcdef0123456789","host_name":"host","url":"https://host/opamp","secret":"s"}`))
+	}))
+	defer server.Close()
+
+	section := NewConfigSection(nil, "/settings/OpAMP")
+	section.Set("insecure", "enabled")
+	section.Set("tags", "env=prod,role=db")
+	handler := &OpAMPHandler{
+		snc:      NewAgentSimple(&AgentFlags{Mode: ModeServer, ConfigFiles: []string{}}),
+		stateDir: t.TempDir(),
+		section:  section,
+		conf:     NewConfig(false),
+	}
+	opts, err := handler.snc.buildClientHTTPOptions(handler.section)
+	require.NoError(t, err)
+	handler.opts = opts
+	regURL := "https://" + strings.TrimPrefix(server.URL, "https://") + "/register"
+	ident, err := handler.register(context.Background(), regURL)
+	require.NoError(t, err)
+	assert.Equal(t, "env=prod,role=db", gotTags, "tags reach the registration body")
+	assert.Equal(t, "abcdef0123456789abcdef0123456789", ident.InstanceUID)
+}
+
+func TestPollIntervalConfig(t *testing.T) {
+	for raw, want := range map[string]time.Duration{
+		"":          opampDefaultPoll,
+		"45s":       45 * time.Second,
+		"-10s":      opampDefaultPoll,
+		"60":        60 * time.Second,
+		"5m":        5 * time.Minute,
+		"not a dur": opampDefaultPoll,
+	} {
+		section := NewConfigSection(nil, "/settings/OpAMP")
+		section.Set("poll interval", raw)
+		poll, _ := section.GetDuration("poll interval")
+		if poll <= 0 {
+			poll = opampDefaultPoll
+		}
+		assert.Equal(t, want, poll, "poll interval %q", raw)
+	}
+}
+
 func TestPollRejectedHint(t *testing.T) {
 	hint := pollRejectedHint("https://192.168.99.99/dev/opamp", "/tmp/opamp/agent.json")
 	assert.Contains(t, hint, "poll credentials")
