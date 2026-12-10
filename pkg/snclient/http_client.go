@@ -88,7 +88,7 @@ func (snc *Agent) buildClientHTTPOptions(section *ConfigSection) (options *HTTPC
 	case err != nil:
 		return nil, fmt.Errorf("insecure: %s", err.Error())
 	case ok:
-		options.tlsConfig.InsecureSkipVerify = insecure
+		options.tlsConfig.InsecureSkipVerify = insecure // user config decision
 	}
 
 	// tls minimum version

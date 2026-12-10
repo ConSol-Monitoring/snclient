@@ -514,7 +514,7 @@ func (l *HandlerExporterExporter) checkModuleConfig(name string, cfg *exporterMo
 
 func (cfg *exporterHTTPConfig) getTLSConfig() (*tls.Config, error) {
 	config := &tls.Config{
-		InsecureSkipVerify: cfg.TLSInsecureSkipVerify, //nolint:gosec // set by config but default is false
+		InsecureSkipVerify: cfg.TLSInsecureSkipVerify, // user-configurable, default false
 		MinVersion:         tls.VersionTLS12,
 	}
 	if cfg.TLSCACertFile != nil {

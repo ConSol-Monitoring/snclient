@@ -143,7 +143,7 @@ func makeTLSConfig(opts *commandOpts) (*tls.Config, error) {
 
 	conf := &tls.Config{}
 	if !verifyCert {
-		conf.InsecureSkipVerify = true
+		conf.InsecureSkipVerify = true // intentional, --verify-cert enables verification
 	}
 
 	if opts.flags.CACert != "" {
