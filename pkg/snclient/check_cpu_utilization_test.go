@@ -18,6 +18,7 @@ func TestCheckCPUUtilization(t *testing.T) {
 	assert.Contains(t, string(res.BuildPluginOutput()), "RSS", "output matches")
 	assert.Contains(t, string(res.BuildPluginOutput()), "%MEM", "output matches")
 	assert.Contains(t, string(res.BuildPluginOutput()), "COMMAND", "output matches")
+	assert.NotContains(t, res.Details, "|")
 
 	StopTestAgent(t, snc)
 }
