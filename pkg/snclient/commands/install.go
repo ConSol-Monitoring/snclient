@@ -151,9 +151,12 @@ func parseInstallerArgs(args []string) (parsed map[string]string) {
 	}
 
 	for a := range strings.SplitSeq(args[0], "; ") {
-		val := strings.SplitN(a, "=", 2)
-		val[1] = strings.TrimSuffix(val[1], ";")
-		parsed[val[0]] = val[1]
+		// a token without '=' is not a key=value pair, skip it
+		key, val, ok := strings.Cut(a, "=")
+		if !ok {
+			continue
+		}
+		parsed[key] = strings.TrimSuffix(val, ";")
 	}
 
 	return parsed

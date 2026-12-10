@@ -89,6 +89,9 @@ func setListenerAuthInit(password *string, requirePassword *bool, conf *ConfigSe
 	*requirePassword = true
 	if reqPw, ok := conf.GetBool("require password"); ok {
 		*requirePassword = reqPw
+		if !reqPw {
+			log.Warnf("require password is disabled, requests to this listener are not authenticated by password")
+		}
 	}
 
 	return nil

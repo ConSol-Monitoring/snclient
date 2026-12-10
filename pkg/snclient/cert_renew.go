@@ -36,12 +36,13 @@ func (o *OpAMPHandler) clientCert() *x509.Certificate {
 	return cert
 }
 
-// certRenewalDue reports whether less than one third of the certificate
-// validity remains.
+// certRenewalDue reports whether more than one third of the certificate
+// validity has already elapsed, so a renewal starts before the last third.
 func certRenewalDue(cert *x509.Certificate) bool {
-	third := time.Now().After(cert.NotBefore.Add(cert.NotAfter.Sub(cert.NotBefore) / 3))
+	lifetime := cert.NotAfter.Sub(cert.NotBefore)
+	elapsed := time.Since(cert.NotBefore)
 
-	return third
+	return elapsed > lifetime/3
 }
 
 // renewCert asks the OPAMP server to re-sign the stored CSR and installs the
@@ -98,8 +99,8 @@ func (o *OpAMPHandler) renewCert(ctx context.Context, ident *opampIdentity) erro
 	return nil
 }
 
-// renewLoop renews the outbound client certificate when less than one third
-// of its validity remains, then reconnects to use the new certificate.
+// renewLoop renews the outbound client certificate once one third of its
+// validity has elapsed, then reconnects to use the new certificate.
 func (o *OpAMPHandler) renewLoop(ctx context.Context) {
 	ticker := time.NewTicker(certRenewInterval)
 	defer ticker.Stop()
@@ -142,9 +143,5 @@ func (o *OpAMPHandler) stopClient(ctx context.Context) {
 	old := o.client
 	o.client = nil
 	o.mutex.Unlock()
-	if old != nil {
-		stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		_ = old.Stop(stopCtx)
-	}
+	stopOpampClient(ctx, old)
 }

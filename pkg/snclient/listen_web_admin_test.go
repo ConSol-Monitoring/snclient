@@ -6,10 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/goccy/go-json"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,6 +49,26 @@ func TestAdminLogLevelOverride(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+func TestReadLastNLinesGrowsWindow(t *testing.T) {
+	// lines longer than logLineEstimate force the trailing window to grow
+	lines := make([]string, 0, 50)
+	for range 50 {
+		lines = append(lines, "x"+strings.Repeat("a", 199)+"\n")
+	}
+	data := []byte(strings.Join(lines, ""))
+	path := filepath.Join(t.TempDir(), "big.log")
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	got, err := readLastNLines(path, 50)
+	require.NoError(t, err)
+	assert.Equal(t, data, got, "all 50 long lines are returned")
+
+	// a smaller request than the file still returns just the last lines
+	some, err := readLastNLines(path, 10)
+	require.NoError(t, err)
+	assert.Equal(t, []byte(strings.Join(lines[40:], "")), some)
 }
 
 func TestAdminLogFileEndpoint(t *testing.T) {

@@ -199,6 +199,7 @@ func TestCertRenew(t *testing.T) {
 		_ = json.Unmarshal(body, &payload)
 		csr.Store(payload.CSR)
 		auth.Store(req.Header.Get("Authorization"))
+		//nolint:errchkjson // test server writes a constant payload, encoding cannot fail
 		_ = json.NewEncoder(res).Encode(map[string]string{
 			"certificate": "-----BEGIN CERTIFICATE-----\nrenewed\n-----END CERTIFICATE-----",
 		})

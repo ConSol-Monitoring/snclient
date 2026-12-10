@@ -1029,7 +1029,7 @@ func (cd *CheckData) checkFilterKeywordsAgainstAttributeNames() (err error) {
 	filterKeywordsUnmatched := []string{}
 	if err == nil && len(filterKeywords) > 0 {
 		for _, filterKeyword := range filterKeywords {
-			if !slices.ContainsFunc(attributeNames, func(name string) bool { return strings.Contains(filterKeyword, name) }) &&
+			if !slices.ContainsFunc(attributeNames, func(name string) bool { return strings.Contains(name, filterKeyword) }) &&
 				!slices.ContainsFunc(cd.extraFilterAttributes, func(r *regexp.Regexp) bool { return r.MatchString(filterKeyword) }) {
 				filterKeywordsUnmatched = append(filterKeywordsUnmatched, filterKeyword)
 			}

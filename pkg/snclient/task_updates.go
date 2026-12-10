@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -96,6 +97,7 @@ type UpdateHandler struct {
 	httpOptions *HTTPClientOptions
 	lastUpdate  *time.Time
 	urlCache    map[string]cachedURLVersion // cache last modified time stamps and version
+	stateMu     sync.RWMutex                // guards urlCache and lastUpdate, shared by the ticker and the admin API
 }
 
 type updatesAvailable struct {
@@ -196,6 +198,10 @@ func (u *UpdateHandler) mainLoop() {
 	defer ticker.Stop()
 
 	interval := max(UpdateCheckIntervalRegular, u.updateInterval)
+	if u.updateInterval > 0 && u.updateInterval < UpdateCheckIntervalRegular {
+		log.Warnf("[updates] update interval %s is below the minimum of %s, using %s",
+			u.updateInterval.String(), UpdateCheckIntervalRegular.String(), interval.String())
+	}
 	log.Debugf("[updates] checking for updates every %s", interval.String())
 
 	for {
@@ -248,7 +254,9 @@ func (u *UpdateHandler) CheckUpdates(ctx context.Context,
 	}
 
 	now := time.Now()
+	u.stateMu.Lock()
 	u.lastUpdate = &now
+	u.stateMu.Unlock()
 
 	// check for updates unless file specified
 	if updateFile == "" {
@@ -584,34 +592,14 @@ func (u *UpdateHandler) checkUpdateCustomURL(ctx context.Context, url string) (u
 		return []updatesAvailable{{url: url, version: u.snc.Version()}}, nil
 	}
 
-	refresh := false
+	u.stateMu.RLock()
 	cacheEntry, cached := u.urlCache[url]
-	switch {
-	case !cached:
-		refresh = true
-	case resp.ContentLength > 0 && resp.ContentLength != cacheEntry.responseSize:
-		log.Tracef("[update] content size differs %s: %d vs. %d", url, resp.ContentLength, cacheEntry.responseSize)
-		refresh = true
-	default:
-		lastModified := resp.Header.Get("Last-Modified")
-		if lastModified == "" {
-			return nil, fmt.Errorf("failed to fetch Last-Modified header from url: %s", url)
-		}
+	u.stateMu.RUnlock()
 
-		modifiedTime, err2 := time.Parse(http.TimeFormat, lastModified)
-		if err2 != nil {
-			return nil, fmt.Errorf("error parsing Last-Modified header: %s", err2.Error())
-		}
-
-		log.Tracef("[update] last modified %s", modifiedTime.UTC().String())
-		log.Tracef("[update] last update   %s", u.lastUpdate.UTC().String())
-
-		if u.lastUpdate.Before(modifiedTime) {
-			log.Tracef("[update] last-modified differs for %s", url)
-			refresh = true
-		}
+	refresh, err := u.urlNeedsRefresh(url, resp, cacheEntry, cached)
+	if err != nil {
+		return nil, err
 	}
-
 	if !refresh {
 		log.Tracef("[update] using cached entry for %s", url)
 
@@ -624,12 +612,51 @@ func (u *UpdateHandler) checkUpdateCustomURL(ctx context.Context, url string) (u
 		return nil, fmt.Errorf("failed to fetch version: %s", err.Error())
 	}
 
+	u.stateMu.Lock()
 	u.urlCache[url] = cachedURLVersion{
 		version:      version,
 		responseSize: resp.ContentLength,
 	}
+	u.stateMu.Unlock()
 
 	return []updatesAvailable{{url: url, version: version}}, nil
+}
+
+// urlNeedsRefresh reports whether the cached version for url is stale based on
+// the content size and Last-Modified header.
+func (u *UpdateHandler) urlNeedsRefresh(url string, resp *http.Response, entry cachedURLVersion, cached bool) (bool, error) {
+	if !cached {
+		return true, nil
+	}
+	if resp.ContentLength > 0 && resp.ContentLength != entry.responseSize {
+		log.Tracef("[update] content size differs %s: %d vs. %d", url, resp.ContentLength, entry.responseSize)
+
+		return true, nil
+	}
+
+	lastModified := resp.Header.Get("Last-Modified")
+	if lastModified == "" {
+		return false, fmt.Errorf("failed to fetch Last-Modified header from url: %s", url)
+	}
+
+	modifiedTime, err := time.Parse(http.TimeFormat, lastModified)
+	if err != nil {
+		return false, fmt.Errorf("error parsing Last-Modified header: %s: %s", url, err.Error())
+	}
+
+	log.Tracef("[update] last modified %s", modifiedTime.UTC().String())
+	u.stateMu.RLock()
+	lastUpdate := u.lastUpdate
+	u.stateMu.RUnlock()
+	log.Tracef("[update] last update   %s", lastUpdate.UTC().String())
+
+	if lastUpdate.Before(modifiedTime) {
+		log.Tracef("[update] last-modified differs for %s", url)
+
+		return true, nil
+	}
+
+	return false, nil
 }
 
 // check available update from local or remote filesystem
@@ -890,10 +917,13 @@ func (u *UpdateHandler) updatePreChecks() bool {
 		return false
 	}
 
-	if u.lastUpdate != nil {
-		if u.lastUpdate.After(time.Now().Add(-u.updateInterval)) {
+	u.stateMu.RLock()
+	lastUpdate := u.lastUpdate
+	u.stateMu.RUnlock()
+	if lastUpdate != nil {
+		if lastUpdate.After(time.Now().Add(-u.updateInterval)) {
 			if log.IsV(LogVerbosityTrace2) {
-				log.Tracef("[updates] no update check required, last check: %s", u.lastUpdate.String())
+				log.Tracef("[updates] no update check required, last check: %s", lastUpdate.String())
 			}
 
 			return false

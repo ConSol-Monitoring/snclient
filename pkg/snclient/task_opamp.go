@@ -520,15 +520,29 @@ func (o *OpAMPHandler) startClient(ctx context.Context, ident *opampIdentity, us
 	if err = errors.Join(opampClient.SetCapabilities(&caps), opampClient.SetAgentDescription(o.description(ident)), opampClient.SetHealth(o.health(true, ""))); err != nil {
 		return fmt.Errorf("setting agent state failed: %w", err)
 	}
+	// swap atomically and stop the replaced client so a retry or renewal can
+	// never orphan a still-running client
 	o.mutex.Lock()
+	oldClient := o.client
 	o.client = opampClient
 	o.mutex.Unlock()
+	stopOpampClient(ctx, oldClient)
 
 	if err = opampClient.Start(ctx, settings); err != nil {
 		return fmt.Errorf("starting opamp client failed: %w", err)
 	}
 
 	return nil
+}
+
+// stopOpampClient stops a given client instance, if it is not nil.
+func stopOpampClient(ctx context.Context, opampClient client.OpAMPClient) {
+	if opampClient == nil {
+		return
+	}
+	stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = opampClient.Stop(stopCtx)
 }
 
 // fallback switches to HTTP polling when the websocket connection fails.

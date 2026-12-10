@@ -30,6 +30,12 @@ type Condition struct {
 	value    any
 	unit     string
 
+	// precompiled regex for regex operators, compiled on first match.
+	// value may still change after parsing (condition aliases), so do not
+	// compile before matching starts
+	compiledRegex *regexp.Regexp
+	regexInvalid  bool
+
 	// in case this is a group of conditions
 	group         ConditionList
 	groupOperator GroupOperator
@@ -359,6 +365,29 @@ func (c *Condition) MatchAnyOrEmpty(data []map[string]string) (res bool) {
 	return res
 }
 
+// regex returns the compiled regex for a regex operator, compiling it on first
+// use. c.value must be a string at this point.
+func (c *Condition) regex(noCase bool) (*regexp.Regexp, bool) {
+	if c.compiledRegex != nil {
+		return c.compiledRegex, !c.regexInvalid
+	}
+	condStr := fmt.Sprintf("%v", c.value)
+	pattern := condStr
+	if noCase {
+		pattern = "(?i)" + condStr
+	}
+	regex, err := regexp.Compile(pattern)
+	if err != nil {
+		c.regexInvalid = true
+		log.Warnf("invalid regex: %s: %s", condStr, err.Error())
+
+		return nil, false
+	}
+	c.compiledRegex = regex
+
+	return regex, true
+}
+
 // matchSingle checks a single condition and does not recurse into logical groups
 // returns either the result or not ok if the value does not exist
 func (c *Condition) matchSingle(data map[string]string) (res, ok bool) {
@@ -422,38 +451,30 @@ func (c *Condition) matchSingle(data map[string]string) (res, ok bool) {
 
 		return false, true
 	case RegexMatch:
-		regex, err := regexp.Compile(condStr)
-		if err != nil {
-			log.Warnf("invalid regex: %s: %s", condStr, err.Error())
-
+		regex, ok := c.regex(false)
+		if !ok {
 			return false, true
 		}
 
 		return regex.MatchString(varStr), true
 	case RegexMatchNot:
-		regex, err := regexp.Compile(condStr)
-		if err != nil {
-			log.Warnf("invalid regex: %s: %s", condStr, err.Error())
-
+		regex, ok := c.regex(false)
+		if !ok {
 			return false, true
 		}
 
 		return !regex.MatchString(varStr), true
 
 	case RegexMatchNoCase:
-		regex, err := regexp.Compile("(?i)" + condStr)
-		if err != nil {
-			log.Warnf("invalid regex: %s: %s", condStr, err.Error())
-
+		regex, ok := c.regex(true)
+		if !ok {
 			return false, true
 		}
 
 		return regex.MatchString(varStr), true
 	case RegexMatchNotNoCase:
-		regex, err := regexp.Compile("(?i)" + condStr)
-		if err != nil {
-			log.Warnf("invalid regex: %s: %s", condStr, err.Error())
-
+		regex, ok := c.regex(true)
+		if !ok {
 			return false, true
 		}
 

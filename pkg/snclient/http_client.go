@@ -85,7 +85,7 @@ func (snc *Agent) buildClientHTTPOptions(section *ConfigSection) (options *HTTPC
 	// skip certificate verification
 	insecure, ok := section.GetBool("insecure")
 	if ok {
-		options.tlsConfig.InsecureSkipVerify = insecure
+		options.tlsConfig.InsecureSkipVerify = insecure //nolint:gosec // user-controlled config option, not tainted input
 	}
 
 	// tls minimum version

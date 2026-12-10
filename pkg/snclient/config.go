@@ -1371,7 +1371,9 @@ func handleMergeSection(section, targetSection *ConfigSection) (err error) {
 				err = targetSection.Insert(key, val)
 			}
 		default:
-			log.Fatalf("unhandled merge ini key: %s", key)
+			// a newer snclient version may add keys; skip them like the
+			// rest of the config pipeline does, instead of aborting install
+			log.Errorf("unhandled merge ini key: %s, skipping", key)
 		}
 	}
 

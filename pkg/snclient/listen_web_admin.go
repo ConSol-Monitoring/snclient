@@ -293,7 +293,7 @@ func (l *HandlerWebAdmin) serveLogFile(res http.ResponseWriter, req *http.Reques
 }
 
 func (l *HandlerWebAdmin) serveLogLines(res http.ResponseWriter, logPath string, last int64) {
-	data, err := os.ReadFile(logPath)
+	data, err := readLastNLines(logPath, last)
 	if err != nil {
 		res.Header().Set("Content-Type", "application/json")
 		res.WriteHeader(http.StatusNotFound)
@@ -307,11 +307,50 @@ func (l *HandlerWebAdmin) serveLogLines(res http.ResponseWriter, logPath string,
 
 	res.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	res.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(logPath)))
-	_, _ = res.Write(lastLines(data, last))
+	_, _ = res.Write(data)
 }
 
 // maxLogLines caps the ?last=N query parameter.
 const maxLogLines = 100000
+
+// maxLogTailRead caps the bytes read for ?last=N so a huge logfile cannot
+// exhaust memory.
+const maxLogTailRead = 16 << 20
+
+// logLineEstimate is the assumed average line length used to size the first
+// trailing read.
+const logLineEstimate = 80
+
+// readLastNLines returns the last lines of the file by reading a trailing
+// window and doubling it until it holds enough newlines, so a large logfile is
+// not loaded whole.
+func readLastNLines(path string, lines int64) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open logfile: %w", err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat logfile: %w", err)
+	}
+	size := info.Size()
+
+	window := min(lines*logLineEstimate, maxLogTailRead)
+	for {
+		if window > size {
+			window = size
+		}
+		buf := make([]byte, window)
+		if _, err = file.ReadAt(buf, size-window); err != nil && !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("read logfile tail: %w", err)
+		}
+		if bytes.Count(buf, []byte("\n")) >= int(lines) || window == size || window >= maxLogTailRead {
+			return lastLines(buf, lines), nil
+		}
+		window *= 2
+	}
+}
 
 // lastLinesParam parses and caps the ?last=N query parameter.
 func lastLinesParam(value string) int64 {
@@ -373,20 +412,7 @@ func (l *HandlerWebAdmin) serveCertsCSR(res http.ResponseWriter, req *http.Reque
 		return
 	}
 
-	var privateKey *rsa.PrivateKey
-	if data.NewKey {
-		if data.KeyLength == 0 {
-			data.KeyLength = DefaultPrivateKeySize
-		}
-		privateKey, err = rsa.GenerateKey(rand.Reader, data.KeyLength)
-	} else {
-		defaultSection := l.Handler.snc.config.Section("/settings/default")
-		keyFile, ok := defaultSection.GetString("certificate key")
-		if !ok {
-			l.sendError(res, fmt.Errorf("could not read certificate location from config"))
-		}
-		privateKey, err = l.readPrivateKey(keyFile)
-	}
+	privateKey, err := l.resolveCSRKey(&data)
 	if err != nil {
 		l.sendError(res, err)
 
@@ -427,6 +453,30 @@ func (l *HandlerWebAdmin) serveCertsCSR(res http.ResponseWriter, req *http.Reque
 	}
 }
 
+// resolveCSRKey returns the RSA key to build a CSR with: a freshly generated
+// one for a new-key request, or the configured key otherwise.
+func (l *HandlerWebAdmin) resolveCSRKey(data *csrRequestJSON) (*rsa.PrivateKey, error) {
+	if data.NewKey {
+		if data.KeyLength == 0 {
+			data.KeyLength = DefaultPrivateKeySize
+		}
+
+		key, err := rsa.GenerateKey(rand.Reader, data.KeyLength)
+		if err != nil {
+			return nil, fmt.Errorf("generate key: %w", err)
+		}
+
+		return key, nil
+	}
+	defaultSection := l.Handler.snc.config.Section("/settings/default")
+	keyFile, ok := defaultSection.GetString("certificate key")
+	if !ok {
+		return nil, fmt.Errorf("could not read certificate location from config")
+	}
+
+	return l.readPrivateKey(keyFile)
+}
+
 func (l *HandlerWebAdmin) createCSR(data *csrRequestJSON, privateKey *rsa.PrivateKey) ([]byte, error) {
 	subject := pkix.Name{
 		Country:            []string{data.Country},
@@ -452,6 +502,9 @@ func (l *HandlerWebAdmin) readPrivateKey(keyFile string) (*rsa.PrivateKey, error
 	}
 
 	block, _ := pem.Decode(pemData)
+	if block == nil {
+		return nil, fmt.Errorf("could not decode private key: invalid PEM")
+	}
 	switch block.Type {
 	case "RSA PRIVATE KEY":
 		key, err := x509.ParsePKCS1PrivateKey(block.Bytes)

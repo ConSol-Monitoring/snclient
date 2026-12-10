@@ -6,7 +6,11 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"time"
 )
+
+// allowedHostsCacheTTL is how long resolved names are cached.
+const allowedHostsCacheTTL = time.Hour
 
 type AllowedHostConfig struct {
 	Allowed  []AllowedHost
@@ -88,6 +92,7 @@ type AllowedHost struct {
 	HostName          *string
 	ResolveCacheMutex *sync.RWMutex
 	ResolveCache      []netip.Addr
+	ResolveCacheTime  time.Time
 }
 
 func NewAllowedHost(name string) AllowedHost {
@@ -142,13 +147,14 @@ func (a *AllowedHost) Contains(ctx context.Context, addr netip.Addr, useCaching 
 		var resolved []netip.Addr
 
 		a.ResolveCacheMutex.RLock()
-		if !useCaching || len(a.ResolveCache) == 0 {
+		if !useCaching || len(a.ResolveCache) == 0 || a.ResolveCacheTime.IsZero() || time.Since(a.ResolveCacheTime) > allowedHostsCacheTTL {
 			a.ResolveCacheMutex.RUnlock()
 			resolved = a.resolveCache(ctx)
 
 			if useCaching {
 				a.ResolveCacheMutex.Lock()
 				a.ResolveCache = resolved
+				a.ResolveCacheTime = time.Now()
 				a.ResolveCacheMutex.Unlock()
 			}
 		} else {
