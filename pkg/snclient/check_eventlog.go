@@ -26,7 +26,7 @@ func (l *CheckEventlog) Build() *CheckData {
 		name: "check_eventlog",
 		description: `Checks Windows event log entries.
 
-This check reads all installed event log channels with the Windows Event Log API
+This check reads Windows event log entries with the Windows Event Log API
 (wevtapi.dll). Without file or log, it reads Application and System. Use file=all
 to read every channel.
 
