@@ -485,6 +485,10 @@ var (
 
 // getEventLogChannels returns all event log channels registered on the system.
 func getEventLogChannels(ctx context.Context) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("enumerating event log channels: %w", err)
+	}
+
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -612,16 +616,31 @@ func getEventLog(ctx context.Context, channel string, newerThan time.Time,
 			uintptr(unsafe.Pointer(&returnedEventCount)),
 		)
 		if ret == 0 {
+			// EvtNext can set Returned even when it fails. Close those handles
+			// before returning or retrying.
+			closeReturned := func() {
+				for _, handle := range batch[:returnedEventCount] {
+					evtClose(handle)
+				}
+			}
 			switch {
 			case errors.Is(err, windows.ERROR_NO_MORE_ITEMS):
+				closeReturned()
+
 				return events, nil
 			case errors.Is(err, windows.ERROR_INVALID_OPERATION) && returnedEventCount == 0:
 				// Some Windows versions report an exhausted query this way.
+				closeReturned()
+
 				return events, nil
 			case errors.Is(err, windows.ERROR_TIMEOUT):
 				// The query may still be producing its next batch.
+				closeReturned()
+
 				continue
 			default:
+				closeReturned()
+
 				return nil, fmt.Errorf("EvtNext(%q): %w", channel, err)
 			}
 		}

@@ -68,16 +68,30 @@ func TestCheckEventlogAccessWildcard(t *testing.T) {
 	snc := StartTestAgent(t, `
 [/settings/check/eventlog]
 log access = allowed
-allowed logs = Microsoft-Windows-Fault-Tolerant-Heap*
+allowed logs = Appl*
 `)
 	defer StopTestAgent(t, snc)
 
 	res := snc.RunCheck("check_eventlog", []string{
-		"file=Microsoft-Windows-Fault-Tolerant-Heap/Operational",
+		"file=Application",
 		"filter=id < 0",
 		"scan-range=-1h",
 	})
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+}
+
+func TestEventlogAccessPolicyWildcard(t *testing.T) {
+	cfg := NewConfig(false)
+	require.NoError(t, cfg.ParseINI(`
+[/settings/check/eventlog]
+log access = allowed
+allowed logs = Microsoft-Windows-*
+`, "test.ini", nil))
+
+	policy, err := newEventLogAccessPolicy(&Agent{config: cfg})
+	require.NoError(t, err)
+	assert.True(t, policy.allows("Microsoft-Windows-Fault-Tolerant-Heap/Operational"))
+	assert.False(t, policy.allows("Application"))
 }
 
 func TestEventlogAccessPolicySubchannel(t *testing.T) {
