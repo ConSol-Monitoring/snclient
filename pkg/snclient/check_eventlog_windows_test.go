@@ -2,6 +2,7 @@ package snclient
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -85,6 +86,46 @@ func TestEventlogAccessPolicySubchannel(t *testing.T) {
 	}
 	assert.True(t, policy.allows("Microsoft-Windows-Fault-Tolerant-Heap/Operational"))
 	assert.False(t, policy.allows("Microsoft-Windows-Fault-Tolerant-HeapOther/Operational"))
+}
+
+func TestEventlogMessageFilterBeforeUnique(t *testing.T) {
+	cond, err := NewCondition("message = 'second'", nil)
+	require.NoError(t, err)
+	check := &CheckData{filter: ConditionList{cond}}
+	eventlog := &CheckEventlog{uniqueIndex: "%(id)"}
+	uniqueIndexList := map[string]map[string]string{}
+
+	first := &eventLogEvent{Channel: "Application", Provider: "test", EventCode: 1, EventIdentifier: 1, Message: "first"}
+	second := &eventLogEvent{Channel: "Application", Provider: "test", EventCode: 1, EventIdentifier: 1, Message: "second"}
+
+	eventlog.addEventLogEvent(check, first, true, true, uniqueIndexList)
+	eventlog.addEventLogEvent(check, second, true, true, uniqueIndexList)
+
+	require.Len(t, check.listData, 1)
+	assert.Equal(t, "second", check.listData[0]["message"])
+	assert.Equal(t, "1", check.listData[0]["_count"])
+}
+
+func TestCheckEventlogRenderError(t *testing.T) {
+	oldRender := eventLogRenderEvent
+	defer func() { eventLogRenderEvent = oldRender }()
+	eventLogRenderEvent = func(_, _ windows.Handle, _ string) (eventLogEvent, error) {
+		return eventLogEvent{}, errors.New("render failed")
+	}
+
+	snc := Agent{}
+	res := snc.RunCheck("check_eventlog", []string{"file=System", "filter=none", "scan-range=-7d"})
+	assert.Equalf(t, CheckExitUnknown, res.State, "state UNKNOWN")
+	assert.Contains(t, string(res.BuildPluginOutput()), "render failed")
+}
+
+func TestEventlogCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := getEventLog(ctx, "System", time.Now().Add(-time.Hour), nil, "", false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "context canceled")
 }
 
 func TestCheckEventlogUnknownChannel(t *testing.T) {
@@ -171,6 +212,11 @@ func TestEventlogBuildEventCodeXPath(t *testing.T) {
 	assert.Equal(t, "EventID=1002", buildEventCodeXPath([][]uint64{{1002}}))
 	assert.Equal(t, "EventID=1 or EventID=2", buildEventCodeXPath([][]uint64{{1, 2}}))
 	assert.Empty(t, buildEventCodeXPath([][]uint64{{1}, {2}}))
+	atLimit := make([]uint64, maxEventCodeQueryValues)
+	for i := range atLimit {
+		atLimit[i] = uint64(i)
+	}
+	assert.NotEmpty(t, buildEventCodeXPath([][]uint64{atLimit}))
 	tooMany := make([]uint64, maxEventCodeQueryValues+1)
 	assert.Empty(t, buildEventCodeXPath([][]uint64{tooMany}))
 }
@@ -183,7 +229,7 @@ func TestEventlogGetChannels(t *testing.T) {
 }
 
 func TestEventlogGetLog(t *testing.T) {
-	events, err := getEventLog(context.Background(), "System", time.Now().Add(-7*24*time.Hour), nil, "")
+	events, err := getEventLog(context.Background(), "System", time.Now().Add(-7*24*time.Hour), nil, "", false)
 	require.NoError(t, err)
 	require.NotEmpty(t, events)
 
@@ -196,7 +242,7 @@ func TestEventlogGetLog(t *testing.T) {
 }
 
 func TestEventlogGetLogUnknownChannel(t *testing.T) {
-	_, err := getEventLog(context.Background(), "snclient-no-such-channel", time.Now().Add(-time.Hour), nil, "")
+	_, err := getEventLog(context.Background(), "snclient-no-such-channel", time.Now().Add(-time.Hour), nil, "", false)
 	require.Error(t, err)
 }
 

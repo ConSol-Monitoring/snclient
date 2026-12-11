@@ -57,8 +57,8 @@ func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData,
 	queried := 0
 	var firstErr error
 
-	// Rendering event messages from raw event data is expensive. Build simple
-	// matchers for the conditions that can be checked before the message is rendered.
+	// Rendering event messages into strings from raw event data is expensive.
+	// Build simple matchers for the conditions that can be checked before the message is rendered, they act like filters beforehand.
 	needsMessage := filterNeedsMessage(check.filter)
 	matchers := make([]func(*eventLogEvent) bool, 0, 2)
 	if len(eventCodes) > 0 {
@@ -75,8 +75,11 @@ func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData,
 	eventCodeXPath := buildEventCodeXPath(eventCodes)
 
 	for _, file := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("reading event logs: %w", err)
+		}
 		log.Tracef("fetching eventlog: %s", file)
-		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers, eventCodeXPath)
+		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers, eventCodeXPath, explicitChannels)
 		if err != nil {
 			if explicitChannels {
 				return nil, err
@@ -91,25 +94,7 @@ func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData,
 		queried++
 
 		for i := range fileEvent {
-			event := &fileEvent[i]
-			listData := l.eventListData(event, event.Message)
-			if !filterUnique {
-				check.listData = append(check.listData, listData)
-
-				continue
-			}
-
-			// filter out duplicate events based on the unique-index argument
-			uniqueID := ReplaceMacros(l.uniqueIndex, check.timezone, listData)
-			log.Tracef("expanded unique filter: %s", uniqueID)
-			if prevEntry, ok := uniqueIndexList[uniqueID]; ok {
-				count := convert.Int64(prevEntry["_count"])
-				prevEntry["_count"] = fmt.Sprintf("%d", count+1)
-			} else {
-				check.listData = append(check.listData, listData)
-				listData["_count"] = "1"
-				uniqueIndexList[uniqueID] = listData
-			}
+			l.addEventLogEvent(check, &fileEvent[i], needsMessage, filterUnique, uniqueIndexList)
 		}
 	}
 
@@ -141,6 +126,39 @@ func (l *CheckEventlog) eventListData(event *eventLogEvent, message string) map[
 		"message":         message,
 		"written":         fmt.Sprintf("%d", event.TimeWritten.Unix()),
 	}
+}
+
+func (l *CheckEventlog) addEventLogEvent(check *CheckData, event *eventLogEvent,
+	needsMessage, filterUnique bool, uniqueIndexList map[string]map[string]string,
+) {
+	listData := l.eventListData(event, event.Message)
+
+	// Message filters cannot run before the message is rendered. Apply them
+	// before duplicate events are merged, otherwise the first message decides
+	// whether all events with the same unique index match.
+	if needsMessage && len(check.filter) > 0 &&
+		!check.MatchMapCondition(check.filter, listData, false) {
+		return
+	}
+
+	if !filterUnique {
+		check.listData = append(check.listData, listData)
+
+		return
+	}
+
+	uniqueID := ReplaceMacros(l.uniqueIndex, check.timezone, listData)
+	log.Tracef("expanded unique filter: %s", uniqueID)
+	if prevEntry, ok := uniqueIndexList[uniqueID]; ok {
+		count := convert.Int64(prevEntry["_count"])
+		prevEntry["_count"] = fmt.Sprintf("%d", count+1)
+
+		return
+	}
+
+	check.listData = append(check.listData, listData)
+	listData["_count"] = "1"
+	uniqueIndexList[uniqueID] = listData
 }
 
 func filterNeedsMessage(filter ConditionList) bool {
@@ -286,6 +304,7 @@ func applyEventLogAccess(files []string, explicit bool, access *eventLogAccessPo
 // CheckEventlogMaxEventCode is the highest value of the 16 bit EventID.
 const CheckEventlogMaxEventCode = 65535
 
+// multiple strings containing comma separated numbers, get parsed into slice of uint64 slices
 func (l *CheckEventlog) parseEventCodes() ([][]uint64, error) {
 	groups := make([][]uint64, 0, len(l.eventCodesFilters))
 	for _, filter := range l.eventCodesFilters {
@@ -319,17 +338,17 @@ func matchesEventCodes(eventCode uint64, groups [][]uint64) bool {
 	return true
 }
 
-// maxEventCodeQueryValues limits how many event codes are put into the XPath.
-// More values stay in the Go matcher.
-const maxEventCodeQueryValues = 32
+// maxEventCodeQueryValues stays below the 20-expression XPath limit.
+// The time condition uses one expression as well.
+const maxEventCodeQueryValues = 16
 
-func buildEventCodeXPath(groups [][]uint64) string {
-	if len(groups) != 1 || len(groups[0]) == 0 || len(groups[0]) > maxEventCodeQueryValues {
+func buildEventCodeXPath(eventCodes [][]uint64) string {
+	if len(eventCodes) != 1 || len(eventCodes[0]) == 0 || len(eventCodes[0]) > maxEventCodeQueryValues {
 		return ""
 	}
 
-	conditions := make([]string, 0, len(groups[0]))
-	for _, eventCode := range groups[0] {
+	conditions := make([]string, 0, len(eventCodes[0]))
+	for _, eventCode := range eventCodes[0] {
 		conditions = append(conditions, fmt.Sprintf("EventID=%d", eventCode))
 	}
 
@@ -442,6 +461,10 @@ var (
 
 // getEventLogChannels returns all event log channels registered on the system.
 func getEventLogChannels(ctx context.Context) ([]string, error) {
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	channelEnum, _, err := procEvtOpenChannelEnum.Call(0, 0)
 	if channelEnum == 0 {
 		return nil, fmt.Errorf("EvtOpenChannelEnum: %w", err)
@@ -484,13 +507,18 @@ func getEventLogChannels(ctx context.Context) ([]string, error) {
 // getEventLog reads all events newer than newerThan from a single event log channel.
 // If matchers is not empty, only events matching every matcher are returned and their message is rendered.
 // If matchers is empty, all messages are rendered.
+// If strictRendering is true, a render error is returned instead of skipping the event.
 //
 //nolint:funlen // the query setup is inlined into the event loop
 func getEventLog(ctx context.Context, channel string, newerThan time.Time,
-	matchers []func(*eventLogEvent) bool, eventCodeXPath string,
+	matchers []func(*eventLogEvent) bool, eventCodeXPath string, strictRendering bool,
 ) ([]eventLogEvent, error) {
-	// EvtQuery handles are thread affine; keep the goroutine on this OS thread
-	// until the result set and all event handles are closed.
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("reading event log %q: %w", channel, err)
+	}
+
+	// EvtQuery handles are thread affine
+	// keep the goroutine on this OS thread until the result set and all event handles are closed.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -509,7 +537,7 @@ func getEventLog(ctx context.Context, channel string, newerThan time.Time,
 		return nil, fmt.Errorf("converting query: %w", err)
 	}
 
-	// Oldest first, like the previous WMI backend, using the evtQueryForwardDirection flag
+	// Oldest first, using the evtQueryForwardDirection flag
 	resultSetHandle, _, err := procEvtQuery.Call(
 		0,
 		uintptr(unsafe.Pointer(channelPtr)),
@@ -575,26 +603,46 @@ func getEventLog(ctx context.Context, channel string, newerThan time.Time,
 			}
 		}
 
-		for _, eventHandle := range batch[:returnedEventCount] {
-			event, err := renderEventLogEvent(renderContext, eventHandle, channel)
-			if err != nil {
-				evtClose(eventHandle)
-				log.Debugf("skipping event from %q: %s", channel, err)
-
-				continue
-			}
-			if !matchesAll(matchers, &event) {
-				evtClose(eventHandle)
-
-				continue
-			}
-			if event.Provider != "" {
-				event.Message = publishers.format(eventHandle, event.Provider)
-			}
-			evtClose(eventHandle)
-			events = append(events, event)
+		batchEvents, err := processEventLogBatch(batch, returnedEventCount, renderContext, channel, strictRendering, matchers, publishers)
+		if err != nil {
+			return nil, err
 		}
+		events = append(events, batchEvents...)
 	}
+}
+
+func processEventLogBatch(batch []windows.Handle, returnedEventCount uint32, renderContext windows.Handle,
+	channel string, strictRendering bool, matchers []func(*eventLogEvent) bool, publishers *eventLogPublisherCache,
+) ([]eventLogEvent, error) {
+	events := make([]eventLogEvent, 0, int(returnedEventCount))
+	for i, eventHandle := range batch[:returnedEventCount] {
+		event, err := eventLogRenderEvent(renderContext, eventHandle, channel)
+		if err != nil {
+			evtClose(eventHandle)
+			if strictRendering {
+				for _, remaining := range batch[i+1 : int(returnedEventCount)] {
+					evtClose(remaining)
+				}
+
+				return nil, fmt.Errorf("rendering event from %q: %w", channel, err)
+			}
+			log.Debugf("skipping event from %q: %s", channel, err)
+
+			continue
+		}
+		if !matchesAll(matchers, &event) {
+			evtClose(eventHandle)
+
+			continue
+		}
+		if event.Provider != "" {
+			event.Message = publishers.format(eventHandle, event.Provider)
+		}
+		evtClose(eventHandle)
+		events = append(events, event)
+	}
+
+	return events, nil
 }
 
 func matchesAll(matchers []func(*eventLogEvent) bool, event *eventLogEvent) bool {
@@ -606,6 +654,9 @@ func matchesAll(matchers []func(*eventLogEvent) bool, event *eventLogEvent) bool
 
 	return true
 }
+
+// eventLogRenderEvent is replaceable in tests to inject render failures.
+var eventLogRenderEvent = renderEventLogEvent
 
 func renderEventLogEvent(renderContext, eventHandle windows.Handle, channel string) (eventLogEvent, error) {
 	var used, count uint32
