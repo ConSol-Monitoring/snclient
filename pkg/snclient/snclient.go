@@ -1957,6 +1957,8 @@ func appendProcs(ctx context.Context, check *CheckData, numProcs int64, showArgs
 			break
 		}
 	}
+	// Naemon treats a pipe on any output line as a performance data separator.
+	check.result.Details = strings.ReplaceAll(check.result.Details, "|", "¦")
 
 	return nil
 }

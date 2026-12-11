@@ -1,6 +1,6 @@
 module tools
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/daixiang0/gci v0.13.7
