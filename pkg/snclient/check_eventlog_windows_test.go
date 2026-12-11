@@ -64,6 +64,13 @@ allowed logs += System
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")
 }
 
+func TestCheckEventlogAllMixed(t *testing.T) {
+	snc := Agent{}
+	res := snc.RunCheck("check_eventlog", []string{"file=all", "file=System", "scan-range=-1h"})
+	assert.Equalf(t, CheckExitUnknown, res.State, "state UNKNOWN")
+	assert.Contains(t, string(res.BuildPluginOutput()), "cannot be combined")
+}
+
 func TestCheckEventlogAccessWildcard(t *testing.T) {
 	snc := StartTestAgent(t, `
 [/settings/check/eventlog]

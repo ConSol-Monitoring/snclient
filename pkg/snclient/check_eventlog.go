@@ -42,7 +42,7 @@ which channels the check may read.`,
 		},
 		hasInventory: NoCallInventory,
 		args: map[string]CheckArgument{
-			"file":             {value: &l.files, description: "Event log channel to read. Use 'all' to read every channel. Repeat this option to check multiple channels."},
+			"file":             {value: &l.files, description: "Event log channel to read. Use 'all' alone to read every channel. Repeat this option to check multiple channels."},
 			"log":              {value: &l.files, description: "Alias for file"},
 			"timezone":         {description: "Set the timezone for time metrics (default is local time)"},
 			"scan-range":       {value: &l.scanRange, description: "Time range to search for messages (default is 24h)"},

@@ -44,7 +44,7 @@ which channels the check may read.
 | Argument         | Description                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------- |
 | event-codes      | Only show events with these event codes. SNClient combines comma-separated values with OR. Valid range: 0-65535. You can repeat this option. |
-| file             | Event log channel to read. Use 'all' to read every channel. Repeat this option to check multiple channels. |
+| file             | Event log channel to read. Use 'all' alone to read every channel. Repeat this option to check multiple channels. |
 | log              | Alias for file                                                                                     |
 | scan-range       | Time range to search for messages (default is 24h)                                                 |
 | timezone         | Set the timezone for time metrics (default is local time)                                          |

@@ -258,10 +258,20 @@ func resolveEventLogFiles(ctx context.Context, snc *Agent, requested []string) (
 
 	files = requested
 	explicit = len(files) > 0
+	allIndex := -1
+	for i, file := range files {
+		if strings.EqualFold(file, "all") {
+			allIndex = i
+
+			break
+		}
+	}
 	switch {
 	case len(files) == 0:
 		files = []string{"Application", "System"}
-	case len(files) == 1 && strings.EqualFold(files[0], "all"):
+	case allIndex >= 0 && len(files) > 1:
+		return nil, false, fmt.Errorf("file=all cannot be combined with other channels")
+	case allIndex >= 0:
 		channels, err := getEventLogChannels(ctx)
 		if err != nil {
 			return nil, false, fmt.Errorf("failed to enumerate event log channels: %w", err)
