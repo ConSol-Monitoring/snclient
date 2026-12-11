@@ -27,7 +27,7 @@ func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData,
 		return nil, err
 	}
 
-	files, explicitChannels, err := resolveEventLogFiles(ctx, snc, l.files)
+	files, filesExplicitlySpecified, err := resolveEventLogFiles(ctx, snc, l.files)
 	if err != nil {
 		return nil, err
 	}
@@ -79,9 +79,9 @@ func (l *CheckEventlog) Check(ctx context.Context, snc *Agent, check *CheckData,
 			return nil, fmt.Errorf("reading event logs: %w", err)
 		}
 		log.Tracef("fetching eventlog: %s", file)
-		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers, eventCodeXPath, explicitChannels)
+		fileEvent, err := getEventLog(ctx, file, scanLookBack, matchers, eventCodeXPath, filesExplicitlySpecified)
 		if err != nil {
-			if explicitChannels {
+			if filesExplicitlySpecified {
 				return nil, err
 			}
 			if firstErr == nil {
@@ -133,9 +133,7 @@ func (l *CheckEventlog) addEventLogEvent(check *CheckData, event *eventLogEvent,
 ) {
 	listData := l.eventListData(event, event.Message)
 
-	// Message filters cannot run before the message is rendered. Apply them
-	// before duplicate events are merged, otherwise the first message decides
-	// whether all events with the same unique index match.
+	// Apply message filters before duplicate events are merged
 	if needsMessage && len(check.filter) > 0 &&
 		!check.MatchMapCondition(check.filter, listData, false) {
 		return
@@ -250,14 +248,14 @@ func (p *eventLogAccessPolicy) allows(channel string) bool {
 	return false
 }
 
-func resolveEventLogFiles(ctx context.Context, snc *Agent, requested []string) (files []string, explicit bool, err error) {
+func resolveEventLogFiles(ctx context.Context, snc *Agent, requested []string) (files []string, filesExplicitlySpecified bool, err error) {
 	access, err := newEventLogAccessPolicy(snc)
 	if err != nil {
 		return nil, false, err
 	}
 
 	files = requested
-	explicit = len(files) > 0
+	filesExplicitlySpecified = len(files) > 0
 	allIndex := -1
 	for i, file := range files {
 		if strings.EqualFold(file, "all") {
@@ -277,14 +275,14 @@ func resolveEventLogFiles(ctx context.Context, snc *Agent, requested []string) (
 			return nil, false, fmt.Errorf("failed to enumerate event log channels: %w", err)
 		}
 		files = channels
-		explicit = false
+		filesExplicitlySpecified = false
 	}
 
 	if access.allowAll {
-		return files, explicit, nil
+		return files, filesExplicitlySpecified, nil
 	}
 
-	return applyEventLogAccess(files, explicit, access)
+	return applyEventLogAccess(files, filesExplicitlySpecified, access)
 }
 
 func applyEventLogAccess(files []string, explicit bool, access *eventLogAccessPolicy) (allowedFiles []string, allowedExplicit bool, err error) {
@@ -626,8 +624,8 @@ func getEventLog(ctx context.Context, channel string, newerThan time.Time,
 			uintptr(unsafe.Pointer(&returnedEventCount)),
 		)
 		if ret == 0 {
-			// EvtNext can set Returned even when it fails. Close those handles
-			// before returning or retrying.
+			// EvtNext can set Returned even when it fails.
+			// Close those handles before returning or retrying.
 			closeReturned := func() {
 				for _, handle := range batch[:returnedEventCount] {
 					evtClose(handle)
@@ -668,17 +666,17 @@ func processEventLogBatch(batch []windows.Handle, returnedEventCount uint32, ren
 ) ([]eventLogEvent, error) {
 	events := make([]eventLogEvent, 0, int(returnedEventCount))
 	for i, eventHandle := range batch[:returnedEventCount] {
-		event, err := eventLogRenderEvent(renderContext, eventHandle, channel)
-		if err != nil {
+		event, renderErr := eventLogRenderEvent(renderContext, eventHandle, channel)
+		if renderErr != nil {
 			evtClose(eventHandle)
 			if strictRendering {
 				for _, remaining := range batch[i+1 : int(returnedEventCount)] {
 					evtClose(remaining)
 				}
 
-				return nil, fmt.Errorf("rendering event from %q: %w", channel, err)
+				return nil, fmt.Errorf("rendering event from %q: %w", channel, renderErr)
 			}
-			log.Debugf("skipping event from %q: %s", channel, err)
+			log.Debugf("skipping event from %q: %s", channel, renderErr)
 
 			continue
 		}
@@ -858,7 +856,8 @@ func evtClose(handle windows.Handle) {
 	}
 }
 
-// evtVariant mirrors the EVT_VARIANT structure. The union is stored in Value.
+// evtVariant mirrors the EVT_VARIANT structure.
+// The union is stored in Value.
 // It is 16 bytes on both 32 and 64 bit Windows.
 type evtVariant struct {
 	Value uint64
