@@ -81,6 +81,10 @@ var DefaultConfig = map[string]ConfigData{
 		"stable": "https://api.github.com/repos/ConSol-monitoring/snclient/releases",
 		"dev":    "https://api.github.com/repos/ConSol-monitoring/snclient/actions/artifacts",
 	},
+	"/settings/check/eventlog": {
+		"log access":   "all",
+		"allowed logs": "",
+	},
 	"/settings/check/files": {
 		"max files limit": fmt.Sprintf("%d", CheckFilesMaxFilesLimit),
 	},
@@ -677,6 +681,10 @@ func (config *Config) SectionsByPrefix(prefix string) map[string]*ConfigSection 
 
 func (config *Config) getCombine(section, key string) (combine, trim string) {
 	switch section {
+	case "/settings/check/eventlog":
+		if key == "allowed logs" {
+			return " , ", ", "
+		}
 	case "/settings/check/logfile":
 		if key == "allowed pattern" {
 			return " , ", ", "
