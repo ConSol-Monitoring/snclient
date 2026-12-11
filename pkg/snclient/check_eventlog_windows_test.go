@@ -211,7 +211,9 @@ func TestEventlogBuildEventCodeXPath(t *testing.T) {
 	assert.Empty(t, buildEventCodeXPath(nil))
 	assert.Equal(t, "EventID=1002", buildEventCodeXPath([][]uint64{{1002}}))
 	assert.Equal(t, "EventID=1 or EventID=2", buildEventCodeXPath([][]uint64{{1, 2}}))
-	assert.Empty(t, buildEventCodeXPath([][]uint64{{1}, {2}}))
+	assert.Equal(t, "EventID=1 and EventID=2", buildEventCodeXPath([][]uint64{{1}, {2}}))
+	assert.Equal(t, "(EventID=1 or EventID=2) and (EventID=2 or EventID=3)",
+		buildEventCodeXPath([][]uint64{{1, 2}, {2, 3}}))
 	atLimit := make([]uint64, maxEventCodeQueryValues)
 	for i := range atLimit {
 		atLimit[i] = uint64(i)
@@ -219,6 +221,9 @@ func TestEventlogBuildEventCodeXPath(t *testing.T) {
 	assert.NotEmpty(t, buildEventCodeXPath([][]uint64{atLimit}))
 	tooMany := make([]uint64, maxEventCodeQueryValues+1)
 	assert.Empty(t, buildEventCodeXPath([][]uint64{tooMany}))
+	half := maxEventCodeQueryValues / 2
+	assert.NotEmpty(t, buildEventCodeXPath([][]uint64{make([]uint64, half), make([]uint64, half)}))
+	assert.Empty(t, buildEventCodeXPath([][]uint64{make([]uint64, half), make([]uint64, half+1)}))
 }
 
 func TestEventlogGetChannels(t *testing.T) {

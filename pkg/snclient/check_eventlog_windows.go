@@ -338,21 +338,45 @@ func matchesEventCodes(eventCode uint64, groups [][]uint64) bool {
 	return true
 }
 
-// maxEventCodeQueryValues stays below the 20-expression XPath limit.
+// maxEventCodeQueryValues is the total number of EventID comparisons in the XPath.
+// It stays below the 20-expression limit for XPath queries
 // The time condition uses one expression as well.
 const maxEventCodeQueryValues = 16
 
 func buildEventCodeXPath(eventCodes [][]uint64) string {
-	if len(eventCodes) != 1 || len(eventCodes[0]) == 0 || len(eventCodes[0]) > maxEventCodeQueryValues {
+	if len(eventCodes) == 0 {
 		return ""
 	}
 
-	conditions := make([]string, 0, len(eventCodes[0]))
-	for _, eventCode := range eventCodes[0] {
-		conditions = append(conditions, fmt.Sprintf("EventID=%d", eventCode))
+	total := 0
+	groups := make([]string, 0, len(eventCodes))
+	for _, group := range eventCodes {
+		if len(group) == 0 {
+			return ""
+		}
+		total += len(group)
+		if total > maxEventCodeQueryValues {
+			return ""
+		}
+
+		conditions := make([]string, 0, len(group))
+		for _, eventCode := range group {
+			conditions = append(conditions, fmt.Sprintf("EventID=%d", eventCode))
+		}
+		groups = append(groups, strings.Join(conditions, " or "))
 	}
 
-	return strings.Join(conditions, " or ")
+	if len(groups) == 1 {
+		return groups[0]
+	}
+
+	for i := range groups {
+		if strings.Contains(groups[i], " or ") {
+			groups[i] = "(" + groups[i] + ")"
+		}
+	}
+
+	return strings.Join(groups, " and ")
 }
 
 func (l *CheckEventlog) splitFilterValues(filter string) []string {
@@ -461,7 +485,6 @@ var (
 
 // getEventLogChannels returns all event log channels registered on the system.
 func getEventLogChannels(ctx context.Context) ([]string, error) {
-
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
