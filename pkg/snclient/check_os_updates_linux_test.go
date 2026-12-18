@@ -143,6 +143,37 @@ func TestCheckYUMUnavailableRepositoriesFail(t *testing.T) {
 	StopTestAgent(t, snc)
 }
 
+func TestCheckYUMSkipUnavailableFlag(t *testing.T) {
+	snc := StartTestAgent(t, "")
+	yumOutput := `cronie.x86_64              1.4.11-25.el7_9                updates`
+
+	run := func(args []string, want string) {
+		argsFile := mockYUMUtility(t, yumOutput, "", 100)
+		t.Setenv("CACHE_DIRECTORY", t.TempDir())
+		res := snc.RunCheck("check_os_updates", append([]string{"--system=yum", "-m", "-1"}, args...))
+		assert.Equal(t, CheckExitCritical, res.State)
+
+		raw, err := os.ReadFile(argsFile)
+		require.NoError(t, err)
+		assert.Contains(t, string(raw), want)
+	}
+
+	// the shell consumes the single quotes, so the args are logged unquoted
+	run(nil, "--setopt=*.skip_if_unavailable=False")
+	run([]string{"--skip-unavailable"}, "--setopt=*.skip_if_unavailable=True")
+	run([]string{"exclude=repoA,repoB"}, "--setopt=repoA.enabled=0")
+
+	argsFile := mockYUMUtility(t, yumOutput, "", 100)
+	t.Setenv("CACHE_DIRECTORY", t.TempDir())
+	snc.RunCheck("check_os_updates", []string{"--system=yum", "-m", "-1", "exclude=repoA"})
+	raw, err := os.ReadFile(argsFile)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "--setopt=repoA.enabled=0")
+	assert.NotContains(t, string(raw), "repoB.enabled")
+
+	StopTestAgent(t, snc)
+}
+
 func TestCheckAPTMetadataAge(t *testing.T) {
 	snc := StartTestAgent(t, "")
 	defer StopTestAgent(t, snc)

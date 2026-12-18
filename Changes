@@ -12,6 +12,8 @@ next:
          - config: redact HTTP include passwords from logs and errors
          - check_connections: add lport and rport filter
          - check_connections: fix counting of listen, closing and new_syn_recv on Linux
+         - check_os_updates: add --skip-unavailable to skip broken yum repositories and check the remaining ones
+         - check_os_updates: add exclude= to disable specific yum repositories for the check
 
 1.02     Tue Nov 24 14:10:48 CET 2026
          - update golang build chain to 1.27.4

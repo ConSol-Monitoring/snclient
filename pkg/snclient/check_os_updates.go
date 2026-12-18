@@ -20,6 +20,8 @@ type CheckOSUpdates struct {
 	update          bool
 	includeOptional bool
 	maxMetadataAge  string
+	skipUnavailable bool
+	excludeRepo     CommaStringList
 }
 
 func NewCheckOSUpdates() CheckHandler {
@@ -45,6 +47,8 @@ func (l *CheckOSUpdates) Build() *CheckData {
 				value:       &l.maxMetadataAge,
 				description: "If repository metadata (apt/yum/dnf) exceeds this age, return UNKNOWN. For example: 48h (default: 24h)",
 			},
+			"--skip-unavailable": {value: &l.skipUnavailable, description: "Skip unavailable yum repositories and continue with the remaining ones (default: false)"},
+			"exclude":            {value: &l.excludeRepo, description: "yum only: repository IDs to disable for this check, comma-separated (default: none)"},
 		},
 		defaultWarning:  "count > 0",
 		defaultCritical: "count_security > 0",
@@ -97,8 +101,10 @@ Additional Windows metadata attributes are empty when unavailable or unsupported
 On DNF/APT systems, **--update** refreshes repository metadata in a private cache.
 Unless you start the check as root, the SNClient service user owns this cache.
 
-If an enabled repository is unavailable, the DNF check returns **UNKNOWN**.
+If an enabled yum repository is unavailable, the check returns **UNKNOWN**.
 Otherwise, it could report no updates for an incomplete set of repositories.
+Use **--skip-unavailable** to skip the unavailable repositories and continue with the rest.
+Use **exclude=<repo-id>** to disable specific yum repositories for this check.
 
 Use **--max-metadata-age** to limit the age of repository metadata, for example --max-metadata-age=24h.
 If the metadata exceeds this age, the check returns **UNKNOWN**.

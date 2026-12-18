@@ -216,7 +216,15 @@ func (l *CheckOSUpdates) addYUM(ctx context.Context, check *CheckData) (bool, er
 		return true, err
 	}
 
-	yumOpts += " --setopt='*.skip_if_unavailable=False'"
+	skipUnavailable := "False"
+	if l.skipUnavailable {
+		skipUnavailable = "True"
+	}
+	yumOpts += fmt.Sprintf(" --setopt='*.skip_if_unavailable=%s'", skipUnavailable)
+	for _, repoID := range l.excludeRepo {
+		// exclude the repository for this check only; it is not loaded at all
+		yumOpts += fmt.Sprintf(" --setopt=%q", repoID+".enabled=0")
+	}
 
 	output, stderr, exitCode, err := l.snc.execCommand(ctx, "yum"+yumOpts+" check-update --security -q", l.snc.getBuiltinCmdTimeout())
 	if err != nil {
