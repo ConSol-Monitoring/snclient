@@ -23,15 +23,39 @@ It supports Naemon/Nagios plugins and includes exporters for Prometheus.
   Preserve technical facts, uncertainty, identifiers, commands, and configuration values.
   Keep existing single-line `.ini` descriptions on one line.
 - Use `make fmt` instead of `go fmt`.
-- Use `make test` instead of `go test`.
-- Use `make racetest` instead of `go test -race`.
 - Use `make golangci` after making code changes and fix the linter errors.
 - Use `make docs` instead of editing `docs/checks/commands/*.md` or `docs/checks/plugins/`.
 - Do not create additional Markdown files unless explicitly requested.
 - Keep comments short. Do not comment the obvious. Only comment exceptional non-obvious things.
 - Avoid duplicate code.
-- Do not add unnecessary tests.
-- Do not use "t.Parallel()". It makes test output less readable.
 - Existing metrics / performancedata must not change.
 - Follow clean code principles. Avoid bad practices such as `goto`.
-- The final acceptance test is `make citest`.
+
+## Testing
+
+### When to write a test
+
+- Test behavior such as threshold evaluation, check states, performance data, and error handling.
+- Before you write a test, name the bug it would catch. If you cannot, skip the test.
+- Changes to documentation or formatting alone need no new tests.
+- Prefer extending an existing test. Add a table entry if the test already uses a table.
+
+### What to avoid
+
+- Avoid tests that only check whether a function returns a non-nil result.
+- Check exact wording only when users or tools rely on it.
+- Avoid tests that only confirm a mock returns its configured value.
+- Do not use `t.Parallel()`. It makes test output harder to read.
+
+### Integrity
+
+- For bug fixes, write a test that reproduces the failure before you fix the bug.
+- Confirm that each new test fails when the logic it checks is wrong.
+- Never weaken, skip, or delete a failing test to make the suite pass.
+  If you think the test is wrong, explain why and ask before changing it.
+
+### Running tests
+
+- Use `make test` instead of `go test`.
+- Use `make racetest` instead of `go test -race`.
+- The change is complete when `make citest` passes.
