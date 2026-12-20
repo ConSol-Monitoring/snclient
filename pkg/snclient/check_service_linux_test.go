@@ -232,6 +232,10 @@ TriggeredBy: ● dnf-makecache.timer
 }
 
 func TestCheckServiceLinuxOutput(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires a running system service")
+	}
+
 	flags := &AgentFlags{
 		Quiet: true,
 	}

@@ -61,6 +61,17 @@ jobs:
           make golangci
 
 
+  test-oss-scanner:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: docker build -f t/oss-scanner/Dockerfile -t snclient-scanner .
+      - run: docker run --rm --init --network none snclient-scanner make test
+
+
   test-bench-race:
     runs-on: ubuntu-26.04
     steps:

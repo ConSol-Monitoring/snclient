@@ -21,6 +21,10 @@ func TestPingPacketCap(t *testing.T) {
 }
 
 func TestCheckPing(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires a network route")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled

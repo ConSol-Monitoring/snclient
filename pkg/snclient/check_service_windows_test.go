@@ -7,6 +7,10 @@ import (
 )
 
 func TestCheckService(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires the Windows Server service")
+	}
+
 	snc := Agent{}
 	res := snc.RunCheck("check_service", []string{"filter='state=running'"})
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")

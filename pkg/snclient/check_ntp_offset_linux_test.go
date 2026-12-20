@@ -8,6 +8,10 @@ import (
 )
 
 func TestCheckNTPOffset(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires a synchronized NTP service")
+	}
+
 	snc := StartTestAgent(t, "")
 
 	res := snc.RunCheck("check_ntp_offset", []string{"warn=offset >= 10000", "crit=offset >= 20000"})

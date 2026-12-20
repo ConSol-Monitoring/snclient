@@ -98,6 +98,10 @@ func startDroppingDNSServer(t *testing.T, listenAddr string, drop int64) (string
 }
 
 func TestCheckDNS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires public DNS")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled
@@ -119,6 +123,10 @@ CheckBuiltinPlugins = enabled
 }
 
 func TestCheckDNSExpectedString(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires public DNS")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled
@@ -173,6 +181,10 @@ CheckBuiltinPlugins = enabled
 }
 
 func TestCheckDNSThresholds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires public DNS")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled
@@ -205,6 +217,10 @@ CheckBuiltinPlugins = enabled
 }
 
 func TestCheckDNSExpectedString2(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires public DNS")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled

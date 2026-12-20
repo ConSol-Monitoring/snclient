@@ -76,6 +76,10 @@ func TestParseW32TimeStatusRejectsShortStructure(t *testing.T) {
 }
 
 func TestCheckNTPOffsetW32Time(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires a synchronized Windows Time service")
+	}
+
 	snc := StartTestAgent(t, "")
 	defer StopTestAgent(t, snc)
 

@@ -7,6 +7,10 @@ import (
 )
 
 func TestCheckSSH(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires SSH access to github.com")
+	}
+
 	config := `
 [/modules]
 CheckBuiltinPlugins = enabled

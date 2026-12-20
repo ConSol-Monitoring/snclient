@@ -15,7 +15,7 @@ func TestListenerConfig(t *testing.T) {
 		data: ConfigData{
 			"port":          "8080",
 			"bind to":       "*",
-			"allowed hosts": "localhost, [::1], 127.0.0.1, 192.168.123.0/24, one.one.one.one",
+			"allowed hosts": "localhost, [::1], 127.0.0.1, 192.168.123.0/24",
 			"use ssl":       "false",
 		},
 	}
@@ -35,10 +35,20 @@ func TestListenerConfig(t *testing.T) {
 		{false, "127.0.0.2"},
 		{true, "192.168.123.1"},
 		{false, "192.168.125.5"},
-		{true, "1.1.1.1"},
 	} {
 		assert.Equalf(t, check.expect, ahc.Check(t.Context(), check.addr), "CheckAllowedHosts(%s) -> %v", check.addr, check.expect)
 	}
+}
+
+func TestListenerAllowedHostDNS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires public DNS")
+	}
+
+	conf := &ConfigSection{data: ConfigData{"allowed hosts": "one.one.one.one"}}
+	ahc, err := NewAllowedHostConfig(conf)
+	require.NoError(t, err)
+	assert.True(t, ahc.Check(t.Context(), "1.1.1.1"))
 }
 
 func TestListenerSharedPort(t *testing.T) {
