@@ -655,7 +655,10 @@ func (snc *Agent) initModules(name string, loadable []*LoadableModule, runSet *A
 		if snc.Flags.SkipBackgroundTasks && name == "tasks" {
 			switch entry.ModuleKey {
 			case "CheckAlias", "CheckExternalScripts":
+				log.Tracef("%s %s is allowed in run mode", name, entry.Name())
 			default:
+				log.Tracef("%s %s is skipped in run mode", name, entry.Name())
+
 				continue
 			}
 		}
