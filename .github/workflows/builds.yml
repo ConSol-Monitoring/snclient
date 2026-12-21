@@ -65,7 +65,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: docker build -f t/oss-scanner/Dockerfile -t snclient-scanner .
