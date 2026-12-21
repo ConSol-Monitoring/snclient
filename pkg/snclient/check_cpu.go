@@ -18,6 +18,14 @@ func init() {
 	AvailableChecks["check_cpu"] = CheckEntry{"check_cpu", NewCheckCPU}
 }
 
+func noCPUCounterError(snc *Agent) error {
+	if snc.Flags.SkipBackgroundTasks {
+		return fmt.Errorf("no cpu counter available in run mode, use the test command instead")
+	}
+
+	return fmt.Errorf("no cpu counter available, make sure CheckSystem / CheckSystemUnix in /modules config is enabled")
+}
+
 type CheckCPU struct {
 	times []string
 	// List the top N cpu consuming processes
@@ -83,7 +91,7 @@ func (l *CheckCPU) Check(ctx context.Context, snc *Agent, check *CheckData, _ []
 	}
 
 	if len(snc.Counter.Keys("cpu")) == 0 {
-		return nil, fmt.Errorf("no cpu counter available, make sure CheckSystem / CheckSystemUnix in /modules config is enabled")
+		return nil, noCPUCounterError(snc)
 	}
 
 	var total float64

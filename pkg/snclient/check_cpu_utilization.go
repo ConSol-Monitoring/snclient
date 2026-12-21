@@ -77,7 +77,7 @@ func (l *CheckCPUUtilization) Build() *CheckData {
 func (l *CheckCPUUtilization) Check(ctx context.Context, snc *Agent, check *CheckData, _ []Argument) (*CheckResult, error) {
 	l.snc = snc
 	if len(snc.Counter.Keys("cpu")) == 0 {
-		return nil, fmt.Errorf("no cpu counter available, make sure CheckSystem / CheckSystemUnix in /modules config is enabled")
+		return nil, noCPUCounterError(snc)
 	}
 
 	lookBack, err := utils.ExpandDuration(l.avgRange)
